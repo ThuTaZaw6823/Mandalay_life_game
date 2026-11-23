@@ -7,12 +7,8 @@
 import * as THREE from 'three'
 import { MAP_HALF, ROADS_X, ROADS_Z, RIVER } from './world.js'
 import { PALACE, BRIDGES, ROOFTOPS } from './v5layout.js'
-
-const palette = {
-  ink: '#172b34', river: '#397f9c', road: '#627074', street: '#d1bd98',
-  earth: '#a7b98e', park: '#719b76', gold: '#f5ca79', ivory: '#f7efdb',
-  brick: '#ae6654', pin: '#fcdb83', blue: '#7dc2dc'
-}
+import { SHAN_YOMA_CONFIG, MAIN_ROAD_SAMPLES, DIRT_ROAD_SAMPLES } from './shan-yoma/index.js'
+import { MANDALAY_HILL_CONFIG, HILL_ROAD_SAMPLES, HILL_PLAZAS } from './mandalay-hill/index.js'
 
 function createLandmarks (scene, world) {
   const root = new THREE.Group()
@@ -59,13 +55,53 @@ function createLandmarks (scene, world) {
     }
     return g
   }
-  // Kuthodaw-inspired pagoda and a teak monastery north of the palace.
-  stupa(410, -1094, 0.82)
-  if (typeof world.addObstacle === 'function') world.addObstacle(410, -1094, 24, 24, 1, 26)
+  // Kuthodaw-inspired pagoda (white stupa shrines courtyard within x:[389..431], clear of x=378 & x=444 roads) and Royal Teak Monastery north of the palace.
+  const kCx = 410
+  const kCz = -1094
+  block(root, 0xf2ece0, kCx, 0.25, kCz, 42, 0.5, 62)
+  block(root, 0xf5f0e6, kCx, 1.35, kCz - 30.6, 42, 1.7, 0.75)
+  block(root, 0xf5f0e6, kCx, 1.35, kCz + 30.6, 42, 1.7, 0.75)
+  block(root, 0xf5f0e6, kCx - 20.6, 1.35, kCz, 0.75, 1.7, 62)
+  block(root, 0xf5f0e6, kCx + 20.6, 1.35, kCz, 0.75, 1.7, 62)
+  for (const gz of [kCz - 30.8, kCz + 30.8]) {
+    block(root, 0xb03e32, kCx, 2.7, gz, 5.4, 2.4, 1.4)
+    cylinder(root, 0xe6b753, kCx, 4.9, gz, 0, 1.8, 2.4, 8)
+  }
+  const shrinePositions = []
+  for (let gx = kCx - 17; gx <= kCx + 17; gx += 4.25) {
+    for (let gz = kCz - 27; gz <= kCz + 27; gz += 4.5) {
+      if (Math.abs(gx - kCx) < 13.5 && Math.abs(gz - kCz) < 13.5) continue
+      shrinePositions.push([gx, gz])
+    }
+  }
+  if (shrinePositions.length) {
+    const baseGeo = new THREE.BoxGeometry(2.1, 1.9, 2.1)
+    const spireGeo = new THREE.ConeGeometry(0.85, 2.4, 8)
+    const finGeo = new THREE.ConeGeometry(0.32, 0.8, 6)
+    const whiteInst = new THREE.InstancedMesh(baseGeo, material(0xf7f3eb), shrinePositions.length)
+    const spireInst = new THREE.InstancedMesh(spireGeo, material(0xf7f3eb), shrinePositions.length)
+    const finInst = new THREE.InstancedMesh(finGeo, material(0xe6b753), shrinePositions.length)
+    const dm = new THREE.Matrix4()
+    const dv = new THREE.Vector3()
+    const dq = new THREE.Quaternion()
+    const ds = new THREE.Vector3(1, 1, 1)
+    shrinePositions.forEach(([sx, sz], idx) => {
+      dv.set(sx, 1.25, sz); dm.compose(dv, dq, ds); whiteInst.setMatrixAt(idx, dm)
+      dv.set(sx, 3.25, sz); dm.compose(dv, dq, ds); spireInst.setMatrixAt(idx, dm)
+      dv.set(sx, 4.75, sz); dm.compose(dv, dq, ds); finInst.setMatrixAt(idx, dm)
+    })
+    whiteInst.instanceMatrix.needsUpdate = spireInst.instanceMatrix.needsUpdate = finInst.instanceMatrix.needsUpdate = true
+    whiteInst.castShadow = spireInst.castShadow = true
+    root.add(whiteInst, spireInst, finInst)
+  }
+  stupa(kCx, kCz, 0.84, 0.45)
+  if (typeof world.addObstacle === 'function') world.addObstacle(kCx, kCz, 24, 24, 1, 26)
+
   const monastery = new THREE.Group()
   monastery.position.set(283, 0, -1090)
   root.add(monastery)
-  block(monastery, 0xc2ac84, 0, 0.6, 0, 54, 1.2, 35)
+  block(monastery, 0xf0e7d5, 0, 0.16, 0, 56, 0.32, 37)
+  block(monastery, 0xc2ac84, 0, 0.65, 0, 54, 1.1, 35)
   for (const x of [-20,-7,7,20]) for (const z of [-11,11]) {
     block(monastery, 0x704c36, x, 5.5, z, 2.4, 9.2, 2.4)
   }
@@ -96,61 +132,84 @@ function createLandmarks (scene, world) {
   return root
 }
 
-export function installMandalayMap ({ scene, world, player, getMission, isReady, onPauseChange }) {
+export function installMandalayMap ({
+  scene,
+  world,
+  player,
+  fleet,
+  trafficV9,
+  character,
+  notice,
+  saveProgress,
+  getMission,
+  isReady,
+  onPauseChange
+}) {
   createLandmarks(scene, world)
   const spots = [
     { id:'palace', label:'Royal Palace', category:'Heritage', x:PALACE.x,z:PALACE.z, icon:'♛',desc:'Historic citadel, moat, four bridges and royal architecture.' },
-    { id:'hill', label:'Mandalay Hill', category:'Heritage', x:PALACE.x + 285,z:PALACE.z - 255,icon:'▲',desc:'New scenic hill and golden lookout on the northern skyline.' },
-    { id:'kuthodaw', label:'Kuthodaw Pagoda',category:'Heritage',x:410,z:-1094,icon:'✦',desc:'New stylized pagoda landmark near the palace quarter.' },
-    { id:'monastery',label:'Royal Teak Monastery',category:'Heritage',x:283,z:-1090,icon:'⌂',desc:'New tiered teak-roof monastery inspired by Mandalay architecture.' },
-    { id:'mahamuni', label:'Mahamuni Quarter',category:'Heritage',x:185,z:1060,icon:'✦',desc:'New southern golden pagoda and temple court.' },
-    { id:'zaycho',label:'Zay Cho Plaza',category:'Shopping',x:world.plaza.x,z:world.plaza.z,icon:'◆',desc:'Existing market, storefronts, clock tower and shopping district.' },
-    { id:'depot',label:'Delivery Depot',category:'Activities',x:world.depot.x,z:world.depot.z,icon:'▣',desc:'Pick up jobs and earn coins by making deliveries.' },
-    { id:'home',label:'Your Land Plot',category:'Activities',x:world.plot.x,z:world.plot.z,icon:'⌂',desc:'Buy land, build your own house, and plant trees.' },
-    { id:'river',label:'Ayeyarwady Riverside',category:'Nature',x:-874,z:320,icon:'≈',desc:'A new western riverside promenade, piers and sunset views.' },
-    { id:'airport',label:'City Airfield',category:'Transport',x:world.airport.x,z:world.airport.z,icon:'✈',desc:'Existing runway and terminal in the game world.' },
-    ...ROOFTOPS.map((r,i)=>({id:`roof${i}`,label:`Rooftop Helipad ${i+1}`,category:'Transport',x:r.x,z:r.z,icon:'H',desc:'Existing rooftop helicopter landing area.'}))
+    { id:'hill', label:'Mandalay Hill Entrance', category:'Heritage', x:180, z:-966, icon:'▲', desc:'Winding switchback mountain road, Burmese Welcome Arch, panoramic viewpoint & golden summit pagoda.' },
+    { id:'hill_parking', label:'Mandalay Hill Parking', category:'Heritage', x:HILL_PLAZAS.parking.x, z:HILL_PLAZAS.parking.z, icon:'🅿', desc:'Upper summit parking plaza at 46m elevation with rest zayat and Grand Covered Stairway access.' },
+    { id:'hill_summit', label:'Mandalay Hill Pagoda', category:'Heritage', x:200, z:-1206, icon:'⛩', desc:'Su Taung Pyae Golden Summit Pagoda, prayer pavilions, covered corridors & eastern balcony overlooking the palace.' },
+    { id:'kuthodaw', label:'Kuthodaw Pagoda',category:'Heritage',x:410,z:-1094,icon:'✦',desc:'Stylized pagoda landmark near the northern palace quarter.' },
+    { id:'monastery',label:'Royal Teak Monastery',category:'Heritage',x:283,z:-1090,icon:'⌂',desc:'Tiered teak-roof monastery inspired by Mandalay architecture.' },
+    { id:'mahamuni', label:'Mahamuni Quarter',category:'Heritage',x:185,z:1060,icon:'✦',desc:'Southern golden pagoda and temple court.' },
+    { id:'zaycho',label:'Zay Cho Plaza',category:'Shopping',x:world.plaza.x,z:world.plaza.z,icon:'◆',desc:'Central market, storefronts, clock tower and shopping district.' },
+    { id:'skyline',label:'Downtown Skyline',category:'Shopping',x:-18,z:189,icon:'🏙',desc:'V11 neon glass skyscraper district, billboards and avenue shops.' },
+    { id:'depot',label:'Delivery Depot',category:'Activities',x:world.depot.x,z:world.depot.z,icon:'▣',desc:'Pick up parcel jobs and earn coins by making deliveries.' },
+    { id:'home',label:'Your Land Plot',category:'Activities',x:world.plot.x,z:world.plot.z,icon:'⌂',desc:'Buy land, build your own villa, and plant a garden.' },
+    { id:'river',label:'Ayeyarwady Riverside',category:'Nature',x:-874,z:320,icon:'≈',desc:'Western riverside promenade, palm trees, port marina and sunset views.' },
+    { id:'shan_entrance',label:'Shan Yoma Entrance',category:'Nature',x:SHAN_YOMA_CONFIG.landmarks.entrance.x,z:SHAN_YOMA_CONFIG.landmarks.entrance.z,icon:'⛰',desc:'Foothill gateway connecting the eastern avenue to the winding Shan Yoma mountain highway.' },
+    { id:'shan_village',label:'Shan Valley Village',category:'Nature',x:SHAN_YOMA_CONFIG.landmarks.village.x,z:SHAN_YOMA_CONFIG.landmarks.village.z,icon:'⌂',desc:'Traditional raised stilt-house settlement with terraced rice paddies on the lower dirt trail.' },
+    { id:'shan_teashop',label:'Shan Yoma Tea Shop',category:'Nature',x:SHAN_YOMA_CONFIG.landmarks.teaShop.x,z:SHAN_YOMA_CONFIG.landmarks.teaShop.z,icon:'☕',desc:'Halfway cliffside Myanmar roadside teahouse, scenic parking terrace, and valley lookout.' },
+    { id:'shan_summit',label:'Shan Yoma Summit',category:'Nature',x:SHAN_YOMA_CONFIG.landmarks.summitViewpoint.x,z:SHAN_YOMA_CONFIG.landmarks.summitViewpoint.z,icon:'▲',desc:'Cantilevered panoramic observation deck, pavilion, and rocky mountain peak at 110m elevation.' },
+    { id:'bridge',label:'Yadanabon River Bridge',category:'Transport',x:-895,z:-180,icon:'⛩',desc:'Twin-tower red suspension bridge spanning the Irrawaddy River.' },
+    { id:'airport',label:'International Airfield',category:'Transport',x:world.airport.x,z:world.airport.z,icon:'✈',desc:'760-unit runway, ATC control tower and 10 flyable V10 aircraft.' },
+    ...ROOFTOPS.map((r,i)=>({id:`roof${i}`,label:`Rooftop Helipad ${i+1}`,category:'Transport',x:r.x,z:r.z,icon:'H',desc:'Elevated tower helipad landing site.'}))
   ]
   const css = document.createElement('style')
   css.id = 'creative-mandalay-map-style'
   css.textContent = `
-  .mdMapOpen{position:absolute;right:8px;top:7px;border:1px solid #f3d59880;background:#132d36e6;color:#ffdfa0;border-radius:8px;font-size:9px;font-weight:900;padding:5px 8px;cursor:pointer;z-index:1}
+  .mdMapOpen{position:absolute;right:10px;top:8px;border:1px solid #f3d59880;background:#132d36e6;color:#ffdfa0;border-radius:7px;font-size:9px;font-weight:900;padding:4px 8px;cursor:pointer;z-index:1;line-height:1.1}
   .minimapCard{position:fixed}.minimapCard #minimap{cursor:pointer}
   .mdMapOverlay[hidden]{display:none!important}
-  .mdMapOverlay{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:clamp(8px,2vw,22px);background:#081923e8;backdrop-filter:blur(12px);font-family:Inter,system-ui,-apple-system,sans-serif;color:#f9efd8}
-  .mdMapShell{height:min(92dvh,900px);width:min(1330px,98vw);display:flex;flex-direction:column;border:1px solid #d6b76b80;border-radius:20px;overflow:hidden;background:linear-gradient(150deg,#21383c,#102631 65%);box-shadow:0 20px 90px #0009}
-  .mdMapHead{min-height:72px;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 20px;border-bottom:1px solid #ffffff21}
-  .mdMapEyebrow{font-size:10px;letter-spacing:.24em;color:#eacb8b;font-weight:800}
-  .mdMapTitle{font-size:clamp(18px,2vw,29px);font-weight:950;letter-spacing:.04em;margin:1px 0 0}
+  .mdMapOverlay{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:clamp(8px,2vw,22px);background:#07121aeb;backdrop-filter:blur(12px);font-family:Inter,system-ui,-apple-system,sans-serif;color:#f9efd8}
+  .mdMapShell{height:min(92dvh,900px);width:min(1330px,98vw);display:flex;flex-direction:column;border:1px solid #f5c77a66;border-radius:20px;overflow:hidden;background:linear-gradient(150deg,#0f1f2a,#0b1721 70%);box-shadow:0 24px 90px #000b}
+  .mdMapHead{min-height:72px;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 20px;border-bottom:1px solid #ffffff1a;background:#0c1822}
+  .mdMapEyebrow{font-size:10px;letter-spacing:.24em;color:#f5c77a;font-weight:800}
+  .mdMapTitle{font-size:clamp(18px,2vw,28px);font-weight:950;letter-spacing:.04em;margin:1px 0 0}
   .mdMapHeadBtns,.mdMapControls{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
-  .mdMapBtn{border:1px solid #ead19a70;background:#223e43;color:#fbe9bc;border-radius:9px;padding:9px 12px;cursor:pointer;font-weight:800;font-size:12px;white-space:nowrap}
-  .mdMapBtn:hover,.mdMapBtn:focus-visible{background:#456065;outline-color:#eacb8b}
-  .mdMapBtn.primary{background:#e0b965;color:#16323b}
-  .mdMapBody{display:grid;grid-template-columns:minmax(0,1fr) 292px;min-height:0;flex:1}
-  .mdMapStage{position:relative;min-height:0;overflow:hidden;background:#9fad91;touch-action:none}
+  .mdMapBtn{border:1px solid #f5c77a60;background:#162a38;color:#fbe9bc;border-radius:9px;padding:9px 12px;cursor:pointer;font-weight:800;font-size:12px;white-space:nowrap}
+  .mdMapBtn:hover,.mdMapBtn:focus-visible{background:#234154;outline-color:#f5c77a}
+  .mdMapBtn.primary{background:linear-gradient(135deg,#ffd166,#e09f3e);color:#12242e;border-color:#ffd166}
+  .mdMapBtn.cyan{background:rgba(56,189,248,.16);border-color:#38bdf899;color:#bae6fd}
+  .mdMapBtn[disabled]{opacity:.45;cursor:not-allowed}
+  .mdMapBody{display:grid;grid-template-columns:minmax(0,1fr) 304px;min-height:0;flex:1}
+  .mdMapStage{position:relative;min-height:0;overflow:hidden;background:#0c1821;touch-action:none}
   .mdMapCanvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
   .mdMapCanvas:active{cursor:grabbing}
   .mdMapStageTop{position:absolute;left:12px;right:12px;top:12px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;pointer-events:none}
-  .mdMapTag{border:1px solid #ddcc9a;background:#143943e8;color:#ffe2a8;padding:8px 11px;border-radius:8px;font-weight:900;font-size:10px;letter-spacing:.1em}
+  .mdMapTag{border:1px solid #f5c77a66;background:#0d1e29e8;color:#ffe2a8;padding:8px 11px;border-radius:8px;font-weight:900;font-size:10px;letter-spacing:.1em}
   .mdMapControls{pointer-events:auto;justify-content:flex-end}
-  .mdMapSide{padding:18px;overflow:auto;background:#183039;border-left:1px solid #ffffff24}
-  .mdMapSide h3{font-size:10px;letter-spacing:.14em;color:#c3af84;margin:4px 0 10px}
+  .mdMapSide{padding:18px;overflow:auto;background:#0d1b25;border-left:1px solid #ffffff1a}
+  .mdMapSide h3{font-size:10px;letter-spacing:.14em;color:#f5c77a;margin:4px 0 10px}
   .mdMapSpotList{display:grid;gap:6px;margin:0 0 15px}
-  .mdMapSpot{display:flex;gap:8px;align-items:center;width:100%;border:1px solid #ffffff24;background:#ffffff0d;color:#f3e7d0;padding:9px;text-align:left;border-radius:10px;cursor:pointer;font-size:12px}
-  .mdMapSpot:hover,.mdMapSpot[aria-pressed=true]{border-color:#edc875;background:#d8b76a2d}
-  .mdMapSpotIcon{width:25px;height:25px;display:grid;place-items:center;border-radius:7px;background:#dfc08033;color:#f5d083;font-size:16px;font-weight:900}
-  .mdMapSpot small{display:block;color:#9fbdc4;font-size:10px;margin-top:2px}
-  .mdMapSpotDetail{background:#f3d99c12;border:1px solid #edce9061;padding:14px;border-radius:12px}
-  .mdMapSpotDetail strong{font-size:16px}.mdMapSpotDetail p{font-size:12px;color:#c8d4d4;line-height:1.5;margin:8px 0 12px}
-  .mdMapFooter{padding:9px 16px;font-size:10px;letter-spacing:.04em;color:#a9c3c3;border-top:1px solid #ffffff19;display:flex;justify-content:space-between;gap:10px}
+  .mdMapSpot{display:flex;gap:8px;align-items:center;width:100%;border:1px solid #ffffff1a;background:#ffffff08;color:#f3e7d0;padding:9px;text-align:left;border-radius:10px;cursor:pointer;font-size:12px}
+  .mdMapSpot:hover,.mdMapSpot[aria-pressed=true]{border-color:#f5c77a;background:#f5c77a24}
+  .mdMapSpotIcon{width:25px;height:25px;display:grid;place-items:center;border-radius:7px;background:#f5c77a26;color:#ffd166;font-size:15px;font-weight:900;flex-shrink:0}
+  .mdMapSpot small{display:block;color:#93b6c4;font-size:10px;margin-top:2px}
+  .mdMapSpotDetail{background:#122634;border:1px solid #f5c77a4d;padding:14px;border-radius:12px}
+  .mdMapSpotDetail strong{font-size:16px;color:#fff7e0}.mdMapSpotDetail p{font-size:12px;color:#bdd2d8;line-height:1.5;margin:8px 0 12px}
+  .mdMapDetailActions{display:flex;flex-wrap:wrap;gap:8px}
+  .mdMapFooter{padding:9px 16px;font-size:10px;letter-spacing:.04em;color:#9dbac4;border-top:1px solid #ffffff19;background:#0b1721;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
   .mdMapFilters{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:14px}
-  .mdMapFilter{border:1px solid #ffffff30;border-radius:30px;background:transparent;color:#bfd0ce;padding:5px 9px;font-size:10px;cursor:pointer}
-  .mdMapFilter[aria-pressed=true]{background:#d1b678;color:#102a32;border-color:#d1b678}
+  .mdMapFilter{border:1px solid #ffffff2b;border-radius:30px;background:transparent;color:#b2cad0;padding:5px 9px;font-size:10px;cursor:pointer}
+  .mdMapFilter[aria-pressed=true]{background:#f5c77a;color:#0e1d26;border-color:#f5c77a;font-weight:800}
   @media(max-width:720px){
     .mdMapOverlay{padding:0}.mdMapShell{width:100vw;height:100dvh;border:0;border-radius:0}
-    .mdMapHead{padding:12px;min-height:62px}.mdMapTitle{font-size:18px}.mdMapEyebrow{font-size:8px}
-    .mdMapBody{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(210px,1fr) minmax(150px,32%)}
-    .mdMapSide{border-left:0;border-top:1px solid #ffffff33;padding:11px}
+    .mdMapHead{padding:12px;min-height:62px}.mdMapTitle{font-size:17px}.mdMapEyebrow{font-size:8px}
+    .mdMapBody{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(210px,1fr) minmax(160px,36%)}
+    .mdMapSide{border-left:0;border-top:1px solid #ffffff24;padding:11px}
     .mdMapSpotList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
     .mdMapTag{font-size:8px;padding:6px}.mdMapBtn{font-size:11px;padding:8px}.mdMapFooter{font-size:9px}
   }`
@@ -160,14 +219,14 @@ export function installMandalayMap ({ scene, world, player, getMission, isReady,
   overlay.className = 'mdMapOverlay'
   overlay.hidden = true
   overlay.setAttribute('role','dialog')
-  overlay.setAttribute('aria-label','Mandalay city map')
+  overlay.setAttribute('aria-label','Mandalay GTA city map')
   overlay.setAttribute('aria-modal','true')
   overlay.innerHTML = `
     <div class="mdMapShell">
-      <header class="mdMapHead"><div><div class="mdMapEyebrow">MANDALAY LIFE • EXPLORER'S ATLAS</div><div class="mdMapTitle">THE ROYAL CITY MAP</div></div><div class="mdMapHeadBtns"><button class="mdMapBtn" data-md-action="center">⌖ Center on me</button><button class="mdMapBtn primary" data-md-action="close" aria-label="Close map">✕ Close</button></div></header>
-      <div class="mdMapBody"><div class="mdMapStage"><canvas class="mdMapCanvas" aria-label="Interactive map: drag to pan, scroll to zoom, select a landmark"></canvas><div class="mdMapStageTop"><div class="mdMapTag">N ↑ &nbsp; • &nbsp; STYLIZED CITY</div><div class="mdMapControls"><button class="mdMapBtn" data-md-action="zoom-in" aria-label="Zoom in">＋</button><button class="mdMapBtn" data-md-action="zoom-out" aria-label="Zoom out">－</button></div></div></div>
-      <aside class="mdMapSide"><h3>DISCOVER THE CITY</h3><div class="mdMapFilters"></div><div class="mdMapSpotList"></div><div class="mdMapSpotDetail" aria-live="polite"><strong>Choose a destination</strong><p>Select a landmark to see its location, description and distance from you.</p><button class="mdMapBtn primary" data-md-action="guide" disabled>Set waypoint</button></div></aside></div>
-      <footer class="mdMapFooter"><span>Drag to explore • Wheel / ＋ − to zoom • M to close</span><span>Fictionalized game layout • Distances are straight-line</span></footer>
+      <header class="mdMapHead"><div><div class="mdMapEyebrow">MANDALAY LIFE • GTA SATELLITE ATLAS</div><div class="mdMapTitle">MANDALAY GTA CITY MAP</div></div><div class="mdMapHeadBtns"><button class="mdMapBtn" data-md-action="center">⌖ Center on me</button><button class="mdMapBtn primary" data-md-action="close" aria-label="Close map">✕ Close</button></div></header>
+      <div class="mdMapBody"><div class="mdMapStage"><canvas class="mdMapCanvas" aria-label="Interactive map: drag to pan, scroll to zoom, select a landmark"></canvas><div class="mdMapStageTop"><div class="mdMapTag">N ↑ &nbsp; • &nbsp; GTA TACTICAL GPS</div><div class="mdMapControls"><button class="mdMapBtn" data-md-action="zoom-in" aria-label="Zoom in">＋</button><button class="mdMapBtn" data-md-action="zoom-out" aria-label="Zoom out">－</button></div></div></div>
+      <aside class="mdMapSide"><h3>DISCOVER THE CITY</h3><div class="mdMapFilters"></div><div class="mdMapSpotList"></div><div class="mdMapSpotDetail" aria-live="polite"><strong>Choose a destination</strong><p>Select any landmark to inspect its distance, set a street-snapped GPS route, or fast travel.</p><div class="mdMapDetailActions"><button class="mdMapBtn primary" data-md-action="guide" disabled>Set GPS Waypoint</button></div></div></aside></div>
+      <footer class="mdMapFooter"><span>▲ YOU &nbsp;•&nbsp; ◆ GOLD = MISSION GPS &nbsp;•&nbsp; ◆ CYAN = WAYPOINT &nbsp;•&nbsp; ✈ AIRCRAFT &nbsp;•&nbsp; ■ TOWERS</span><span>Drag to pan • Wheel / ＋ − to zoom • M / Esc to close</span></footer>
     </div>`
   document.body.appendChild(overlay)
   const canvas = overlay.querySelector('canvas')
@@ -180,19 +239,72 @@ export function installMandalayMap ({ scene, world, player, getMission, isReady,
   let waypoint = null
   let category = 'All'
   let opened = false
-  let zoom = 1.55
+  let zoom = 1.65
   let viewX = player.x
-  let viewZ = player.z - 180
+  let viewZ = player.z - 140
   let width = 0
   let height = 0
   let scale = 1
   let pointer = null
   let tick = null
   const cats = ['All','Heritage','Shopping','Activities','Nature','Transport']
-  const spotById = id => spots.find(s => s.id === id)
   const coord = (x,z) => ({ x: width / 2 + (x - viewX) * scale, y: height / 2 + (z - viewZ) * scale })
   const rect = (x,z,w,h) => { const p=coord(x,z);ctx.fillRect(p.x,p.y,w*scale,h*scale) }
   const visible = s => category === 'All' || s.category === category
+
+  const nearestCoord = (arr, v) => {
+    let best = arr[0], bd = Infinity
+    for (const item of arr) {
+      const d = Math.abs(item - v)
+      if (d < bd) { bd = d; best = item }
+    }
+    return best
+  }
+  const inRestrictedZone = (x, z) =>
+    (Math.abs(x - PALACE.x) < PALACE.outerHalf + 8 && Math.abs(z - PALACE.z) < PALACE.outerHalf + 8) ||
+    (x > 255 && x < 635 && z > -655 && z < 255)
+
+  function gpsPath (sx, sz, tx, tz) {
+    const airOrBoat = player.ride && (player.ride.kind === 'plane' || player.ride.kind === 'helicopter' || player.ride.kind === 'boat')
+    if (airOrBoat || Math.hypot(tx - sx, tz - sz) <= 38 || inRestrictedZone(sx, sz) || inRestrictedZone(tx, tz)) {
+      return [[sx, sz], [tx, tz]]
+    }
+    const rx1 = nearestCoord(ROADS_X, sx), rz1 = nearestCoord(ROADS_Z, sz)
+    const rx2 = nearestCoord(ROADS_X, tx), rz2 = nearestCoord(ROADS_Z, tz)
+    const aBlocked = inRestrictedZone(rx1, rz2)
+    const bBlocked = inRestrictedZone(rx2, rz1)
+    if (!aBlocked && (Math.abs(rx1 - sx) <= Math.abs(rz1 - sz) || bBlocked)) {
+      return [[sx, sz], [rx1, sz], [rx1, rz2], [rx2, rz2], [tx, tz]]
+    }
+    if (!bBlocked) {
+      return [[sx, sz], [sx, rz1], [rx2, rz1], [rx2, rz2], [tx, tz]]
+    }
+    return [[sx, sz], [tx, tz]]
+  }
+
+  function findSafeDropSpot (s) {
+    const offsets = s.id.startsWith('roof')
+      ? [[0, 22], [22, 0], [-22, 0], [0, -22]]
+      : s.id === 'river'
+      ? [[-8, 0], [0, 0], [-8, 18], [-8, -18]]
+      : s.id === 'airport'
+      ? [[64, 0], [-83, 320], [50, 280]]
+      : s.id === 'hill'
+      ? [[0, 0], [0, 8], [-6, 4], [6, 4]]
+      : s.id.startsWith('hill_')
+      ? [[0, 0], [0, 3], [0, -3], [3, 0], [-3, 0]]
+      : s.id.startsWith('shan_')
+      ? [[0, 0], [0, 4], [0, -4], [-4, 0], [4, 0]]
+      : [[0, 0], [0, 14], [0, -14], [14, 0], [-14, 0], [0, 24], [24, 0], [-24, 0], [0, -24], [0, 38], [38, 0]]
+    for (const [ox, oz] of offsets) {
+      const px = s.x + ox
+      const pz = s.z + oz
+      if (world.waterBlocked?.(px, pz)) continue
+      const blocked = world.obstacles?.some(b => px > b.minX - 1.2 && px < b.maxX + 1.2 && pz > b.minZ - 1.2 && pz < b.maxZ + 1.2)
+      if (!blocked) return { x: px, z: pz }
+    }
+    return { x: s.x, z: s.z + 24 }
+  }
 
   function fitCanvas () {
     const r = stage.getBoundingClientRect()
@@ -202,7 +314,7 @@ export function installMandalayMap ({ scene, world, player, getMission, isReady,
     ctx.setTransform(dpr,0,0,dpr,0,0)
     scale = Math.min(width,height) / (2 * MAP_HALF) * zoom
   }
-  function textAt (label,x,z,size=10,color='#294448') {
+  function textAt (label,x,z,size=10,color='#a5c7cf') {
     const p=coord(x,z)
     if(p.x < -200 || p.x > width+200 || p.y < -30 || p.y > height+30) return
     ctx.font = `800 ${size}px system-ui,sans-serif`
@@ -211,84 +323,255 @@ export function installMandalayMap ({ scene, world, player, getMission, isReady,
   function draw () {
     if(!opened) return
     ctx.clearRect(0,0,width,height)
-    const bg=ctx.createLinearGradient(0,0,width,height)
-    bg.addColorStop(0,'#b7c49b');bg.addColorStop(1,'#92b299')
-    ctx.fillStyle=bg;ctx.fillRect(0,0,width,height)
-    // Soft surrounding countryside and the western Ayeyarwady waterway.
-    ctx.fillStyle='#78a08b';rect(-MAP_HALF,-MAP_HALF,MAP_HALF*2,MAP_HALF*2)
-    ctx.fillStyle='#b7c7a6';rect(-890,-990,1850,2010)
-    ctx.fillStyle=palette.river;rect(RIVER.minX,-MAP_HALF,RIVER.maxX-RIVER.minX,MAP_HALF*2)
-    ctx.fillStyle='#75b2c4';rect(RIVER.minX+12,-MAP_HALF,7,MAP_HALF*2)
-    ctx.fillStyle='#d7cda7';rect(RIVER.maxX, -MAP_HALF, 12,MAP_HALF*2)
-    // City blocks and road grid mirror the actual generated 3D world.
-    ctx.strokeStyle='#c7b898';ctx.lineWidth=Math.max(.6,1.6*zoom/1.7)
-    for(const x of ROADS_X){const a=coord(x,-MAP_HALF+20),b=coord(x,MAP_HALF-20);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
-    for(const z of ROADS_Z){const a=coord(-830,z),b=coord(MAP_HALF-20,z);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
-    ctx.strokeStyle='#5a6664';ctx.lineWidth=Math.max(2,12*scale)
-    for(const x of ROADS_X){const a=coord(x,-MAP_HALF+20),b=coord(x,MAP_HALF-20);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
-    for(const z of ROADS_Z){const a=coord(-830,z),b=coord(MAP_HALF-20,z);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
-    // Royal City complex: square moat, central lawn, walls and gate bridges.
+    const anchorX = player.inside && player.fromDoor ? player.fromDoor.x : player.x
+    const anchorZ = player.inside && player.fromDoor ? player.fromDoor.z : player.z
+
+    // Tactical dark satellite backdrop
+    ctx.fillStyle='#101c24';ctx.fillRect(0,0,width,height)
+    ctx.fillStyle='#192c24';rect(-MAP_HALF,-MAP_HALF,MAP_HALF*2,MAP_HALF*2)
+    ctx.fillStyle='#21352c';rect(-875,-990,1815,1980)
+
+    // Eastern & Southern farmland regions
+    ctx.fillStyle='#253c2a'
+    rect(960,-1180,320,2140)
+    rect(-790,1010,1710,235)
+
+    // Northern & Eastern Shan Mountain Range contour bands
+    for (let mx = -840; mx <= 1180; mx += 155) {
+      const m = coord(mx, -1245)
+      for (const [rad, col] of [[95, '#2b4738'], [64, '#365846'], [32, '#537364']]) {
+        ctx.beginPath(); ctx.fillStyle = col; ctx.ellipse(m.x, m.y, rad * scale, rad * scale, 0, 0, Math.PI * 2); ctx.fill()
+      }
+    }
+    // Continuous Shan Yoma mountain range contour layers (East massif)
+    ctx.fillStyle = '#254336'; rect(932, -980, 368, 1700)
+    ctx.fillStyle = '#2f5645'; rect(1025, -950, 275, 1460)
+    ctx.fillStyle = '#3c6a55'; rect(1110, -910, 185, 1180)
+    const pkPt = coord(SHAN_YOMA_CONFIG.landmarks.summitPeak.x, SHAN_YOMA_CONFIG.landmarks.summitPeak.z)
+    for (const [rx, rz, col] of [[115, 155, '#467861'], [76, 102, '#588a71'], [38, 48, '#759d84']]) {
+      ctx.beginPath(); ctx.fillStyle = col; ctx.ellipse(pkPt.x, pkPt.y, rx * scale, rz * scale, 0.12, 0, Math.PI * 2); ctx.fill()
+    }
+
+    // Irrawaddy River, shoreline promenade, port dock & Yadanabon Suspension Bridge
+    ctx.fillStyle='#17526e';rect(RIVER.minX,-MAP_HALF,RIVER.maxX-RIVER.minX,MAP_HALF*2)
+    ctx.fillStyle='#247296';rect(RIVER.minX+14,-MAP_HALF,8,MAP_HALF*2)
+    ctx.fillStyle='#457078';rect(RIVER.maxX,-MAP_HALF,10,MAP_HALF*2)
+    ctx.fillStyle='#d15241';rect(RIVER.minX-18,-187,144,14)
+
+    // Road grid & golden main avenue centerlines
+    ctx.fillStyle='#2c3a44'
+    for(const x of ROADS_X){rect(x-6.5,-MAP_HALF+20,13,MAP_HALF*2-40)}
+    for(const z of ROADS_Z){rect(-832,z-6.5,MAP_HALF-20+832,13)}
+    ctx.fillStyle='#d49e35'
+    for(let i=0;i<ROADS_X.length;i+=4){const x=ROADS_X[i];if(x>-490&&x<610)rect(x-.8,-880,1.6,1760)}
+    for(let i=0;i<ROADS_Z.length;i+=4){const z=ROADS_Z[i];if(z>-480&&z<610)rect(-820,z-.8,1640,1.6)}
+
+    // Royal Palace complex drawn cleanly above road grid
     const o=PALACE.outerHalf,i=PALACE.innerHalf,m=PALACE.wallHalf
-    ctx.fillStyle='#448fb0';rect(PALACE.x-o,PALACE.z-o,2*o,2*o)
-    ctx.fillStyle='#7b9d70';rect(PALACE.x-i,PALACE.z-i,2*i,2*i)
-    ctx.strokeStyle='#ac5143';ctx.lineWidth=Math.max(2,7*scale)
+    ctx.fillStyle='#1e688a';rect(PALACE.x-o,PALACE.z-o,2*o,2*o)
+    ctx.fillStyle='#2d4e38';rect(PALACE.x-i,PALACE.z-i,2*i,2*i)
+    ctx.strokeStyle='#c2614f';ctx.lineWidth=Math.max(1.8,5*scale)
     const w=coord(PALACE.x-m,PALACE.z-m)
     ctx.strokeRect(w.x,w.y,2*m*scale,2*m*scale)
-    ctx.fillStyle='#c79870';rect(PALACE.x-26,PALACE.z-26,52,52)
-    ctx.fillStyle='#be4736';rect(PALACE.x-19,PALACE.z-19,38,38)
-    ctx.fillStyle='#f2d185';rect(PALACE.x-8,PALACE.z-8,16,16)
-    for(const b of BRIDGES){ctx.fillStyle='#e2c78c';rect(b.x-(b.axis==='z'?8:23),b.z-(b.axis==='z'?23:8),b.axis==='z'?16:46,b.axis==='z'?46:16)}
-    // Mandalay Hill and its terrace contours.
-    const h=coord(666,-1125)
-    for(const [r,c] of [[130,'#648961'],[108,'#739669'],[80,'#90a97a'],[49,'#afbc8a']]){
-      ctx.beginPath();ctx.fillStyle=c;ctx.ellipse(h.x,h.y,r*scale,r*scale,0,0,2*Math.PI);ctx.fill()
+    ctx.fillStyle='#d9b46c';rect(PALACE.x-24,PALACE.z-24,48,48)
+    ctx.fillStyle='#a84134';rect(PALACE.x-17,PALACE.z-17,34,34)
+    for(const b of BRIDGES){ctx.fillStyle='#e7cf9d';rect(b.x-(b.axis==='z'?7:21),b.z-(b.axis==='z'?21:7),b.axis==='z'?14:42,b.axis==='z'?42:14)}
+
+    // Reconciled Mandalay Hill elevation contours centered on true summit massif (clearing Monastery & Kuthodaw)
+    const hillBase = coord(175, -1128)
+    for (const [rx, rz, rot, col] of [[158, 148, -0.18, '#284a36'], [114, 112, -0.2, '#356046']]) {
+      ctx.beginPath(); ctx.fillStyle = col; ctx.ellipse(hillBase.x, hillBase.y, rx * scale, rz * scale, rot, 0, Math.PI * 2); ctx.fill()
     }
-    // Airfield and existing player's building plot.
-    ctx.fillStyle='#45535b';rect(world.airport.x-world.airport.runwayWidth/2,world.airport.z-world.airport.runwayLength/2,world.airport.runwayWidth,world.airport.runwayLength)
-    ctx.fillStyle='#f7edd4';for(let i=-160;i<=160;i+=40)rect(world.airport.x-1,world.airport.z+i,2,19)
-    ctx.fillStyle='#ecd393';rect(world.plot.x-14,world.plot.z-15,28,30)
-    ctx.fillStyle='#a4c188';rect(185-56,1060-56,112,112)
-    // Atmospheric district names.
-    textAt('ROYAL QUARTER',PALACE.x,PALACE.z+104,10,'#f8eed0')
-    textAt('DOWNTOWN', 20,230,11,'#456257')
-    textAt('SOUTH CITY',185,880,10,'#476656')
-    textAt('AIRFIELD DISTRICT',580,-185,10,'#475e64')
-    textAt('RIVER BANK',-810,660,10,'#486e78')
-    // Chosen waypoint: a straight-line guide, not road navigation.
-    if(waypoint){const a=coord(player.x,player.z),b=coord(waypoint.x,waypoint.z)
-      ctx.beginPath();ctx.setLineDash([7,6]);ctx.lineWidth=2.2;ctx.strokeStyle='#f2c968';ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.setLineDash([])}
-    // POIs are rendered above roads for easy tapping.
-    for(const s of spots){if(!visible(s))continue;const p=coord(s.x,s.z)
-      if(p.x < -40 || p.x > width+40 || p.y < -40 || p.y > height+40)continue
-      const r=s===selected?13:10
-      ctx.beginPath();ctx.fillStyle=s===selected?'#f7d27f':'#153b42';ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fill()
-      ctx.strokeStyle='#f8d494';ctx.lineWidth=2;ctx.stroke()
-      ctx.fillStyle=s===selected?'#203b3e':'#ffe4a7';ctx.font='bold 13px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s.icon,p.x,p.y)
-      if(zoom>1.25 || s===selected){ctx.textBaseline='alphabetic';ctx.font='700 10px system-ui,sans-serif';
-        const tw=ctx.measureText(s.label).width;ctx.fillStyle='#14343edc';ctx.fillRect(p.x-tw/2-7,p.y+13,tw+14,16)
-        ctx.fillStyle='#fff0ca';ctx.fillText(s.label,p.x,p.y+25)}
+    const hillTop = coord(206, -1222)
+    for (const [rx, rz, col] of [[78, 62, '#447654'], [46, 36, '#5c8d65'], [20, 16, '#d9b86c']]) {
+      ctx.beginPath(); ctx.fillStyle = col; ctx.ellipse(hillTop.x, hillTop.y, rx * scale, rz * scale, 0, 0, Math.PI * 2); ctx.fill()
     }
-    // Existing delivery job stays visible even if no manual waypoint is set.
+
+    // Winding Mandalay Hill mountain highway & covered pagoda stairways
+    if (HILL_ROAD_SAMPLES.length >= 2) {
+      ctx.save()
+      ctx.strokeStyle = '#374752'
+      ctx.lineWidth = Math.max(3.2, 8.8 * scale)
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      ctx.beginPath()
+      const h0 = coord(HILL_ROAD_SAMPLES[0].x, HILL_ROAD_SAMPLES[0].z)
+      ctx.moveTo(h0.x, h0.y)
+      for (let i = 1; i < HILL_ROAD_SAMPLES.length; i++) {
+        const hp = coord(HILL_ROAD_SAMPLES[i].x, HILL_ROAD_SAMPLES[i].z)
+        ctx.lineTo(hp.x, hp.y)
+      }
+      ctx.stroke()
+      ctx.strokeStyle = '#eab308'
+      ctx.lineWidth = Math.max(0.9, 1.5 * scale)
+      ctx.stroke()
+      // Grand Covered Stairway from Parking (200,-1175.5) -> Summit Pagoda (200,-1198.5)
+      const s0 = coord(200, -1175.5)
+      const s1 = coord(200, -1198.5)
+      ctx.strokeStyle = '#dc2626'
+      ctx.lineWidth = Math.max(2.4, 6.2 * scale)
+      ctx.beginPath(); ctx.moveTo(s0.x, s0.y); ctx.lineTo(s1.x, s1.y); ctx.stroke()
+      ctx.restore()
+    }
+
+    // Shan Yoma village dirt trail & winding two-way mountain highway
+    if (DIRT_ROAD_SAMPLES.length >= 2) {
+      ctx.save()
+      ctx.strokeStyle = '#8b6c4a'
+      ctx.lineWidth = Math.max(2, 5.2 * scale)
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      ctx.beginPath()
+      const d0 = coord(DIRT_ROAD_SAMPLES[0].x, DIRT_ROAD_SAMPLES[0].z)
+      ctx.moveTo(d0.x, d0.y)
+      for (let i = 1; i < DIRT_ROAD_SAMPLES.length; i++) {
+        const dp = coord(DIRT_ROAD_SAMPLES[i].x, DIRT_ROAD_SAMPLES[i].z)
+        ctx.lineTo(dp.x, dp.y)
+      }
+      ctx.stroke()
+      ctx.restore()
+    }
+    if (MAIN_ROAD_SAMPLES.length >= 2) {
+      ctx.save()
+      ctx.strokeStyle = '#374752'
+      ctx.lineWidth = Math.max(3.2, 9.0 * scale)
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      ctx.beginPath()
+      const m0 = coord(MAIN_ROAD_SAMPLES[0].x, MAIN_ROAD_SAMPLES[0].z)
+      ctx.moveTo(m0.x, m0.y)
+      for (let i = 1; i < MAIN_ROAD_SAMPLES.length; i++) {
+        const mp = coord(MAIN_ROAD_SAMPLES[i].x, MAIN_ROAD_SAMPLES[i].z)
+        ctx.lineTo(mp.x, mp.y)
+      }
+      ctx.stroke()
+      ctx.strokeStyle = '#eab308'
+      ctx.lineWidth = Math.max(0.9, 1.5 * scale)
+      ctx.stroke()
+      ctx.restore()
+    }
+
+    // V10 Expanded Airport apron, 760-unit runway, terminal & ATC tower
+    ctx.fillStyle='#23313b';rect(278,-600,238,800)
+    ctx.fillStyle='#151f26';rect(world.airport.x-world.airport.runwayWidth/2,world.airport.z-world.airport.runwayLength/2,world.airport.runwayWidth,world.airport.runwayLength)
+    ctx.fillStyle='#f0e5c8';for(let rz=-540;rz<=160;rz+=32)rect(world.airport.x-1,rz-6,2,12)
+
+    // All 3D city building footprints colored by height (V11 skyscrapers highlighted in cyan)
+    if (world.obstacles?.length) {
+      for (const b of world.obstacles) {
+        const bw = b.maxX - b.minX, bd = b.maxZ - b.minZ
+        if (bw < 2 && bd < 2) continue
+        ctx.fillStyle = (b.height || 10) > 36 ? '#38bdf8' : (b.height || 10) > 14 ? '#425866' : '#30414c'
+        rect(b.minX, b.minZ, bw, bd)
+      }
+    }
+
+    // Player's buyable land plot & Mahamuni southern temple court
+    ctx.fillStyle=world.houseCollision ? '#34d399' : '#f5c77a';rect(world.plot.x-14,world.plot.z-15,28,30)
+    ctx.fillStyle='#3d684a';rect(185-56,1060-56,112,112)
+
+    // District labels
+    textAt('ROYAL QUARTER',PALACE.x,PALACE.z+125,10,'#f5e4bd')
+    textAt('DOWNTOWN', 20,230,11,'#8eb5b8')
+    textAt('SOUTH CITY',185,880,10,'#8ab09f')
+    textAt('INTERNATIONAL AIRFIELD',402,265,10,'#7dd3fc')
+    textAt('IRRAWADDY RIVER',-845,660,10,'#7ec4db')
+    textAt('MANDALAY HILL',158,-1020,10,'#bbf7d0')
+    textAt('SUMMIT PAGODA',206,-1262,9.5,'#fde047')
+    textAt('KUTHODAW PAGODA',410,-1138,9,'#fef08a')
+    textAt('SHAN MOUNTAINS',-120,-1165,10,'#9ec2ae')
+    textAt('SHAN YOMA HILLS',1125,180,10,'#a7f3d0')
+    textAt('TEA SHOP',SHAN_YOMA_CONFIG.landmarks.teaShop.x-4,SHAN_YOMA_CONFIG.landmarks.teaShop.z+28,9,'#fde68a')
+    textAt('SUMMIT VIEWPOINT',SHAN_YOMA_CONFIG.landmarks.summitViewpoint.x-6,SHAN_YOMA_CONFIG.landmarks.summitViewpoint.z-26,9.5,'#fcd34d')
+
+    // Live traffic, aircraft & boat blips
+    if (trafficV9?.actors?.length) {
+      ctx.fillStyle='#94a3b8'
+      for (const t of trafficV9.actors) {
+        const tp = coord(t.x, t.z)
+        ctx.fillRect(tp.x - 1.5, tp.y - 1.5, 3, 3)
+      }
+    }
+    if (fleet?.vehicles?.length) {
+      for (const v of fleet.vehicles) {
+        const vp = coord(v.x, v.z)
+        if (v.kind === 'plane' || v.kind === 'helicopter') {
+          ctx.save(); ctx.translate(vp.x, vp.y); ctx.rotate(v.yaw || 0)
+          ctx.fillStyle = '#38bdf8'
+          ctx.beginPath(); ctx.moveTo(0,-5); ctx.lineTo(4,3); ctx.lineTo(0,1); ctx.lineTo(-4,3); ctx.closePath(); ctx.fill()
+          ctx.restore()
+        } else if (v.kind === 'boat') {
+          ctx.fillStyle = '#6ee7b7'
+          ctx.fillRect(vp.x - 2.5, vp.y - 2.5, 5, 5)
+        }
+      }
+    }
+
+    // Street-snapped GTA GPS routes for custom waypoint (cyan) and active mission/depot (gold)
+    const drawGps = (pts, color, glow) => {
+      if (pts.length < 2) return
+      ctx.save()
+      ctx.lineCap='round';ctx.lineJoin='round'
+      ctx.strokeStyle=glow;ctx.lineWidth=6
+      ctx.beginPath();const p0=coord(pts[0][0],pts[0][1]);ctx.moveTo(p0.x,p0.y)
+      for(let k=1;k<pts.length;k++){const pk=coord(pts[k][0],pts[k][1]);ctx.lineTo(pk.x,pk.y)}
+      ctx.stroke()
+      ctx.strokeStyle=color;ctx.lineWidth=2.6
+      ctx.beginPath();ctx.moveTo(p0.x,p0.y)
+      for(let k=1;k<pts.length;k++){const pk=coord(pts[k][0],pts[k][1]);ctx.lineTo(pk.x,pk.y)}
+      ctx.stroke()
+      ctx.restore()
+    }
+    if(waypoint){
+      drawGps(gpsPath(anchorX, anchorZ, waypoint.x, waypoint.z), '#38bdf8', 'rgba(56,189,248,0.28)')
+    }
     const job = typeof getMission === 'function' ? getMission() : null
     const target = job?.destination || world.depot
+    if (target) {
+      drawGps(gpsPath(anchorX, anchorZ, target.x, target.z), '#ffd166', 'rgba(255,209,102,0.28)')
+    }
+
+    // POIs rendered above roads
+    for(const s of spots){if(!visible(s))continue;const p=coord(s.x,s.z)
+      if(p.x < -40 || p.x > width+40 || p.y < -40 || p.y > height+40)continue
+      const r=s===selected?13:s===waypoint?12:10
+      ctx.beginPath();ctx.fillStyle=s===selected?'#ffd166':s===waypoint?'#38bdf8':'#102430';ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fill()
+      ctx.strokeStyle=s===waypoint?'#e0f2fe':'#f5c77a';ctx.lineWidth=2;ctx.stroke()
+      ctx.fillStyle=(s===selected||s===waypoint)?'#0e1d26':'#ffe4a7';ctx.font='bold 12px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s.icon,p.x,p.y)
+      if(zoom>1.25 || s===selected || s===waypoint){ctx.textBaseline='alphabetic';ctx.font='700 10px system-ui,sans-serif';
+        const tw=ctx.measureText(s.label).width;ctx.fillStyle='#0c1a24e6';ctx.fillRect(p.x-tw/2-7,p.y+13,tw+14,16)
+        ctx.fillStyle='#fff0ca';ctx.fillText(s.label,p.x,p.y+25)}
+    }
+
+    // Active delivery diamond marker
     if (target) {
       const j = coord(target.x,target.z)
       if (j.x > -18 && j.x < width+18 && j.y > -18 && j.y < height+18) {
         ctx.save();ctx.translate(j.x,j.y);ctx.rotate(Math.PI/4)
-        ctx.fillStyle='#f5a85e';ctx.fillRect(-5,-5,10,10)
-        ctx.strokeStyle='#fff3d3';ctx.lineWidth=1.5;ctx.strokeRect(-5,-5,10,10)
+        ctx.fillStyle='#ffa955';ctx.fillRect(-5.5,-5.5,11,11)
+        ctx.strokeStyle='#0c1821';ctx.lineWidth=2;ctx.strokeRect(-5.5,-5.5,11,11)
         ctx.restore()
-        ctx.font='800 10px system-ui,sans-serif';ctx.fillStyle='#31535c';ctx.textAlign='left'
-        ctx.fillText(job ? 'ACTIVE DELIVERY' : 'DELIVERY DEPOT',j.x+11,j.y-7)
+        ctx.font='800 10px system-ui,sans-serif';ctx.fillStyle='#ffd166';ctx.textAlign='left'
+        ctx.fillText(job ? 'ACTIVE DELIVERY' : 'DELIVERY DEPOT',j.x+12,j.y-7)
       }
     }
-    const me=coord(player.x,player.z)
-    ctx.beginPath();ctx.fillStyle='#fff';ctx.arc(me.x,me.y,7,0,Math.PI*2);ctx.fill()
-    ctx.strokeStyle='#244e57';ctx.lineWidth=3;ctx.stroke()
-    ctx.beginPath();ctx.fillStyle='#eebd5d';ctx.arc(me.x,me.y,2.5,0,Math.PI*2);ctx.fill()
-    ctx.fillStyle='#1d3e45';ctx.font='900 10px system-ui,sans-serif';ctx.textAlign='left';ctx.fillText('YOU',me.x+12,me.y+4)
-    // Compass rose, lower-left.
-    ctx.fillStyle='#f8e6c2';ctx.font='900 18px system-ui,sans-serif';ctx.textAlign='left';ctx.fillText('N ↑',15,height-19)
+
+    // Player FOV cone & directional chevron
+    const me=coord(anchorX,anchorZ)
+    ctx.save(); ctx.translate(me.x, me.y); ctx.rotate(player.yaw || 0)
+    const cone = ctx.createRadialGradient(0, 0, 2, 0, 0, 32)
+    cone.addColorStop(0, 'rgba(255,255,255,0.28)')
+    cone.addColorStop(1, 'rgba(255,255,255,0)')
+    ctx.fillStyle = cone
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 32, -Math.PI / 2 - 0.45, -Math.PI / 2 + 0.45); ctx.closePath(); ctx.fill()
+
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#0c1821'; ctx.lineWidth = 2.2
+    ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(6.5, 6); ctx.lineTo(0, 2.5); ctx.lineTo(-6.5, 6); ctx.closePath()
+    ctx.fill(); ctx.stroke()
+    ctx.restore()
+
+    ctx.fillStyle='#ffffff';ctx.font='900 10px system-ui,sans-serif';ctx.textAlign='left';ctx.fillText('YOU',me.x+13,me.y+4)
+    ctx.fillStyle='#f5c77a';ctx.font='900 18px system-ui,sans-serif';ctx.textAlign='left';ctx.fillText('N ↑',15,height-19)
   }
   function renderList () {
     filters.replaceChildren()
@@ -304,21 +587,53 @@ export function installMandalayMap ({ scene, world, player, getMission, isReady,
   }
   function select (s, center=false) {
     selected=s
-    if(center){viewX=s.x;viewZ=s.z;zoom=Math.max(zoom,1.75);fitCanvas()}
-    const distance=Math.round(Math.hypot(player.x-s.x,player.z-s.z))
+    if(center){viewX=s.x;viewZ=s.z;zoom=Math.max(zoom,1.9);fitCanvas()}
+    const anchorX = player.inside && player.fromDoor ? player.fromDoor.x : player.x
+    const anchorZ = player.inside && player.fromDoor ? player.fromDoor.z : player.z
+    const distance=Math.round(Math.hypot(anchorX-s.x,anchorZ-s.z))
+    const ang = Math.atan2(s.x - anchorX, -(s.z - anchorZ))
+    const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
+    const dir = dirs[Math.round(((ang * 180) / Math.PI + 360) % 360 / 45) % 8]
+
     detail.replaceChildren()
     const strong=document.createElement('strong');strong.textContent=s.label
-    const p=document.createElement('p');p.textContent=`${s.desc} Approx. ${distance} in-game units away.`
-    const btn=document.createElement('button');btn.type='button';btn.className='mdMapBtn primary';btn.textContent='Set waypoint'
-    btn.addEventListener('click',()=>{waypoint=s;btn.textContent='✓ Waypoint active';draw()})
-    detail.append(strong,p,btn)
+    const p=document.createElement('p');p.textContent=`${s.desc} (${distance}m ${dir})`
+    const actions=document.createElement('div');actions.className='mdMapDetailActions'
+
+    const btn=document.createElement('button');btn.type='button';btn.className='mdMapBtn primary'
+    btn.textContent = waypoint === s ? '✕ Clear Waypoint' : '◆ Set GPS Waypoint'
+    btn.addEventListener('click',()=>{
+      waypoint = waypoint === s ? null : s
+      select(s, false)
+    })
+    actions.appendChild(btn)
+
+    const travel=document.createElement('button');travel.type='button';travel.className='mdMapBtn cyan'
+    const canTravel = !player.ride && !player.inside && !player.roofPad
+    travel.textContent = '⌖ Fast Travel'
+    travel.disabled = !canTravel
+    if (!canTravel) travel.title = 'Exit vehicle or building first to fast travel'
+    travel.addEventListener('click',()=>{
+      if (player.ride || player.inside || player.roofPad) return
+      const spot = findSafeDropSpot(s)
+      const dropY = world.groundHeightAt?.(spot.x, spot.z, 150) || 0
+      Object.assign(player, { x: spot.x, z: spot.z, y: dropY, vy: 0, grounded: true })
+      character?.setPosition?.(player.x, dropY, player.z, player.yaw)
+      saveProgress?.()
+      close()
+      notice?.(`Fast traveled to ${s.label}.`)
+    })
+    actions.appendChild(travel)
+
+    detail.append(strong,p,actions)
     renderList();draw()
   }
   function open () {
     if(opened || (typeof isReady==='function' && !isReady())) return
     opened=true;overlay.hidden=false
     if(onPauseChange)onPauseChange(true)
-    viewX=player.x;viewZ=player.z-160
+    viewX=player.inside && player.fromDoor ? player.fromDoor.x : player.x
+    viewZ=(player.inside && player.fromDoor ? player.fromDoor.z : player.z)-140
     zoom=window.innerWidth<720?1.35:1.65
     fitCanvas();renderList();draw();tick=setInterval(draw,175)
     overlay.querySelector('[data-md-action="close"]').focus()
@@ -332,7 +647,11 @@ export function installMandalayMap ({ scene, world, player, getMission, isReady,
     b.addEventListener('click',()=>{
       const a=b.dataset.mdAction
       if(a==='close')close()
-      if(a==='center'){viewX=player.x;viewZ=player.z;draw()}
+      if(a==='center'){
+        viewX=player.inside && player.fromDoor ? player.fromDoor.x : player.x
+        viewZ=player.inside && player.fromDoor ? player.fromDoor.z : player.z
+        draw()
+      }
       if(a==='zoom-in'||a==='zoom-out'){zoom=Math.min(7,Math.max(.7,zoom*(a==='zoom-in'?1.3:1/1.3)));fitCanvas();draw()}
     })
   }

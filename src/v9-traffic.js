@@ -10,16 +10,16 @@ import { vehicleBounds, boxesOverlap } from './physics.js'
 import { signalAllows } from './citylife.js'
 
 export const V9_MODELS = Object.freeze([
-  {id:'suv',      name:'Mandalay SUV',             color:0xf3efe7, roof:0x293a48, width:2.75,length:5.4, height:1.98, max:26, turn:1.48, cruise:12.8},
-  {id:'luxury',   name:'Mandalay Luxury Sedan',    color:0x292f3c, roof:0x1d2934, width:2.55,length:5.45,height:1.62, max:29, turn:1.54, cruise:13.5},
-  {id:'sport',    name:'Mandalay Sports Car',      color:0xd72b35, roof:0x171a24, width:2.55,length:5.15,height:1.35, max:38, turn:1.85, cruise:15.0},
-  {id:'taxi',     name:'Mandalay City Taxi',       color:0xf6bc35, roof:0xf6bc35, width:2.35,length:4.8, height:1.69, max:27, turn:1.55, cruise:12.4},
-  {id:'pickup',   name:'Mandalay Pickup Truck',    color:0x6c866a, roof:0x566f58, width:2.68,length:5.85,height:1.98, max:26, turn:1.35, cruise:11.7},
-  {id:'minivan',  name:'Mandalay Passenger Van',   color:0x87accc, roof:0xf3f1e9, width:2.63,length:5.65,height:2.26, max:24, turn:1.35, cruise:11.7},
-  {id:'bus',      name:'Mandalay City Bus',        color:0x5b9abd, roof:0xf2f0df, width:3.15,length:10.0,height:3.16,max:19, turn:0.90, cruise:8.8},
-  {id:'delivery', name:'Mandalay Delivery Truck',  color:0xe9e8e3, roof:0xffffff, width:2.75,length:6.85,height:2.84, max:22, turn:1.13, cruise:9.9},
-  {id:'jeep',     name:'Mandalay Off-road Jeep',   color:0xee8b2c, roof:0x1b2831, width:2.60,length:4.95,height:2.12, max:27, turn:1.55, cruise:11.8},
-  {id:'compact',  name:'Mandalay Compact Car',     color:0x87b8de, roof:0x243a4a, width:2.18,length:4.25,height:1.67, max:27, turn:1.75, cruise:13.0}
+  {id:'compact',  name:'Mandalay Compact Hatchback',  color:0x2f343c, roof:0x2f343c, width:2.18,length:4.22,height:1.54, max:28, turn:1.82, cruise:13.0},
+  {id:'sedan',    name:'Mandalay Urban Sedan',        color:0xa8b0ba, roof:0xa8b0ba, width:2.24,length:4.68,height:1.50, max:29, turn:1.62, cruise:13.2},
+  {id:'sport',    name:'Mandalay Sport Coupe',        color:0x16399e, roof:0x11151d, width:2.34,length:4.78,height:1.32, max:39, turn:1.90, cruise:15.2},
+  {id:'suv',      name:'Mandalay Compact SUV',        color:0x5d634c, roof:0x5d634c, width:2.38,length:4.75,height:1.78, max:27, turn:1.52, cruise:12.8},
+  {id:'pickup',   name:'Mandalay Pickup Truck',       color:0xc2ab8b, roof:0xc2ab8b, width:2.44,length:5.45,height:1.92, max:26, turn:1.38, cruise:11.8},
+  {id:'taxi',     name:'Mandalay City Taxi',          color:0xf5b816, roof:0xf5b816, width:2.22,length:4.62,height:1.56, max:28, turn:1.60, cruise:12.6},
+  {id:'ev',       name:'Mandalay Electric City Car',  color:0xf1f5f9, roof:0x10141c, width:2.20,length:4.34,height:1.55, max:31, turn:1.78, cruise:13.4},
+  {id:'luxury',   name:'Mandalay Luxury Sedan',       color:0x12151c, roof:0x12151c, width:2.36,length:5.38,height:1.54, max:32, turn:1.50, cruise:13.6},
+  {id:'tuktuk',   name:'Mandalay Tuk-Tuk',            color:0x1e5b33, roof:0x216339, width:1.54,length:2.95,height:1.82, max:22, turn:2.15, cruise:10.6},
+  {id:'delivery', name:'Mandalay Delivery Van',       color:0xf8fafc, roof:0xf8fafc, width:2.46,length:5.90,height:2.74, max:22, turn:1.15, cruise:10.0}
 ])
 
 const glass = mat(0x506c7c,{roughness:0.22,metalness:0.12})
@@ -86,16 +86,17 @@ export class TrafficV9 {
     this.spawnInitial(this.lowDetail ? 12 : 24)
   }
   replaceParkedVehicleModels() {
+    let parkIdx = 0
     for(const v of this.fleet.vehicles) {
       if(v.kind!=='car' && v.kind!=='bus') continue
-      const spec=V9_MODELS[v.kind==='bus'?6:0]
-      // Replace original parked SUV/Bus visuals without changing their controls.
+      const spec=v.kind==='bus'?V9_MODELS[9]:V9_MODELS[(parkIdx++)%V9_MODELS.length]
+      // Replace original parked vehicle visuals without changing their controls.
       v.modelHolder.clear()
       const render=createV9Model(v.modelHolder,spec,this.lowDetail)
       v.wheelSpinners=render.wheelSpinners
       v.frontSteerPivots=render.frontSteerPivots
       v.width=spec.width;v.length=spec.length
-      v.r=v.kind==='bus'?2.55:1.8
+      v.r=spec.id==='tuktuk'?1.25:spec.id==='delivery'?2.25:1.75
       v.name=spec.name
       this.fleet.addHeadlights(v)
       this.fleet.positionVisual(v)

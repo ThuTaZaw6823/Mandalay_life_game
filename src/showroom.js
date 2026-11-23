@@ -2,36 +2,42 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import {
   helicopterVisual,
-  carVisual,
   bicycleVisual,
   planeVisual,
   planeVariant
 } from './vehicles.js'
+import { buildV10AircraftModel } from './aircraft-models.js'
+import { buildCarDesignById, CAR_DESIGN_CATALOG } from './v91-car-models.js'
 import { buildHumanAvatar, AVATARS } from './character.js'
 import { buildModernVilla } from './world.js'
 import { makeRiverBoat } from './riverboats.js'
 
-const catalog = [
-  ['car', '01 · Red Sports Coupe'],
-  ['bus', '02 · Yellow School Bus'],
-  ['motorbike', '03 · Custom Cruiser Motorbike'],
-  ['bicycle', '04 · Mountain Bike (MTB)'],
-  ['trainer', '05 · High-Wing Trainer Plane'],
-  ['twin', '06 · Royal Mandalay Twin-Prop'],
-  ['jet', '07 · Pilatus PC-24 Executive Jet'],
-  ['cargo', '08 · Heavy Cargo Jet (C-17)'],
-  ['helicopter', '09 · City Helicopter'],
-  ['ferry', '10 · River Passenger Ferry'],
-  ['cargo_boat', '11 · River Cargo Barge'],
-  ['fishing', '12 · Fishing Boat'],
-  ['villa_0', '13 · Modern Green-Roof Villa'],
-  ['villa_1', '14 · Luxury Terracotta Villa'],
-  ['villa_2', '15 · Contemporary Balcony Villa'],
-  ...AVATARS.map((a, i) => [
-    `avatar_${i}`,
-    `${String(16 + i).padStart(2, '0')} · ${a.label}`
-  ])
+const BASE_CATALOG = [
+  ...CAR_DESIGN_CATALOG.map(c => [`car_${c.id}`, c.label]),
+  ['motorbike', 'Custom Cruiser Motorbike'],
+  ['bicycle', 'Mountain Bike (MTB)'],
+  ['airliner', 'Mandalay Skyline Airliner (A1)'],
+  ['jet', 'Mandalay Executive Business Jet (A2)'],
+  ['twin', 'Mandalay Regional Turboprop (A3)'],
+  ['cargo', 'Irrawaddy Heavy Cargo C-17 (A4)'],
+  ['trainer', 'Mandalay Light Trainer (A5)'],
+  ['evtol', 'Mandalay Electric eVTOL (H1)'],
+  ['rescue_heli', 'Mandalay Rescue Helicopter (H2)'],
+  ['helicopter', 'Mandalay Police Helicopter (H3)'],
+  ['blackhawk', 'Royal Utility Transport Black Hawk (H4)'],
+  ['vip_heli', 'Mandalay Executive VIP Helicopter (H5)'],
+  ['ferry', 'River Passenger Ferry'],
+  ['cargo_boat', 'River Cargo Barge'],
+  ['fishing', 'Fishing Boat'],
+  ['villa_0', 'Modern Green-Roof Villa'],
+  ['villa_1', 'Luxury Terracotta Villa'],
+  ['villa_2', 'Contemporary Balcony Villa'],
+  ...AVATARS.map((a, i) => [`avatar_${i}`, a.label])
 ]
+const catalog = BASE_CATALOG.map(([id, label], i) => [
+  id,
+  `${String(i + 1).padStart(2, '0')} · ${label}`
+])
 
 const renderer = new THREE.WebGLRenderer({ antialias: true })
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
@@ -90,6 +96,8 @@ let current = null,
   rotor = null,
   tailRotor = null,
   props = [],
+  fans = [],
+  wheels = [],
   index = 0
 
 function fitCameraTo (obj) {
@@ -120,20 +128,26 @@ function show (n) {
   rotor = null
   tailRotor = null
   props = []
+  fans = []
+  wheels = []
 
   if (current) scene.remove(current)
   const holder = new THREE.Group()
   scene.add(holder)
 
-  if (id === 'car') carVisual(holder, 0xe63935, false)
-  else if (id === 'bus') carVisual(holder, 0xf6b918, true)
-  else if (id === 'motorbike') bicycleVisual(holder, true, 0x1e293b)
+  if (id.startsWith('car_')) {
+    const res = buildCarDesignById(id.slice(4), holder, false)
+    wheels.push(...res.wheelSpinners)
+  } else if (id === 'motorbike') bicycleVisual(holder, true, 0x1e293b)
   else if (id === 'bicycle') bicycleVisual(holder, false, 0x38bdf8)
+  else if (id === 'airliner') buildV10AircraftModel('A1', holder)
   else if (id === 'trainer') props.push(planeVisual(holder).prop)
   else if (id === 'twin' || id === 'jet' || id === 'cargo')
     props.push(...planeVariant(holder, id).propellers)
-  else if (id === 'helicopter') {
-    const res = helicopterVisual(holder)
+  else if (id === 'evtol') buildV10AircraftModel('H1', holder)
+  else if (id === 'rescue_heli' || id === 'helicopter' || id === 'blackhawk' || id === 'vip_heli') {
+    const modelId = id === 'rescue_heli' ? 'H2' : id === 'blackhawk' ? 'H4' : id === 'vip_heli' ? 'H5' : 'H3'
+    const res = buildV10AircraftModel(modelId, holder)
     rotor = res.rotor
     tailRotor = res.tail
   } else if (id.startsWith('villa_')) {
@@ -144,10 +158,14 @@ function show (n) {
     makeRiverBoat(holder, id === 'cargo_boat' ? 'cargo' : id)
   }
 
+  holder.traverse(obj => {
+    if (obj.name?.startsWith('fan_')) fans.push(obj)
+  })
+
   current = holder
   fitCameraTo(current)
   document.getElementById('modelName').textContent =
-    label + ' · Mandalay Life v5.0 3D Asset'
+    label + ' · Mandalay Life V11.6 3D Asset'
 }
 
 document.getElementById('prev').onclick = () => show(index - 1)
@@ -173,7 +191,9 @@ function frame (now) {
   last = now
   if (rotor) rotor.rotation.y += dt * 14
   if (tailRotor) tailRotor.rotation.x += dt * 20
-  for (const p of props) p.rotation.z += dt * 18
+  for (const p of props) if (p) p.rotation.z += dt * 18
+  for (const f of fans) f.rotation.y += dt * 18
+  for (const w of wheels) w.rotation.x -= dt * 2.4
   controls.update()
   renderer.render(scene, camera)
 }

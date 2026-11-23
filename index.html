@@ -5,118 +5,332 @@
   <meta charset="UTF-8" />
   <meta name="viewport"
     content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <title>Mandalay Life — Version 7.0 Royal City</title>
+  <title>Mandalay Life — v3.0 Open World</title>
   <meta name="description"
-    content="Mandalay Life v7.0 — upgraded 3D open world game with mobile controls, improved characters, wildlife, vehicles and city systems." />
+    content="Mandalay Life Game v3.0 — 3D open-world Mandalay with modern translucent HUD, Royal Palace, Irrawaddy bridge, International Airport, and 10 bespoke vehicles." />
 </head>
 
 <body>
   <div id="app">
     <canvas id="viewport" aria-label="Mandalay Life 3D viewport"></canvas>
 
-    <!-- Top Brand -->
-    <header class="brandPanel glass">
-      <div class="brandLogo">M</div>
-      <div class="brandText">
-        <h1>MANDALAY LIFE</h1>
-        <p>THE NEW CHAPTER · V7.0 ROYAL CITY</p>
+    <!-- Top-Left Brand Lockup (v3.0) -->
+    <header class="brandPanel v3Brand">
+      <div class="v3BrandTop">
+        <svg class="v3BrandCrest" viewBox="0 0 64 52" aria-hidden="true">
+          <defs>
+            <linearGradient id="goldPagoda" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fde68a" />
+              <stop offset="55%" stop-color="#f5b816" />
+              <stop offset="100%" stop-color="#b45309" />
+            </linearGradient>
+          </defs>
+          <path fill="url(#goldPagoda)" stroke="#2b1705" stroke-width="1.2"
+            d="M32 2 L35 12 L42 15 L37 18 L46 23 L40 26 L51 31 L43 34 L56 41 L56 48 L8 48 L8 41 L21 34 L13 31 L24 26 L18 23 L27 18 L22 15 L29 12 Z" />
+          <path fill="#1f150c" d="M27 48 V39 Q32 34 37 39 V48 Z" />
+        </svg>
+        <div class="v3BrandWords">
+          <span class="v3Title">Mandalay</span>
+          <span class="v3Subtitle">LIFE GAME</span>
+        </div>
       </div>
+      <div class="v3VersionPill glass">v3.0</div>
     </header>
 
-    <!-- Top Center Info -->
-    <section class="topCenter">
-      <div class="glass topCard locationCard">
-        <div class="topLabel">MANDALAY · LOCATION</div>
-        <div id="location" class="topValue">DOWNTOWN DISTRICT</div>
-      </div>
+    <!-- Top-Center Current Area Location Pill -->
+    <button id="topLocationPill" class="v3LocationPill glass" type="button" title="Open Full City Map (M)">
+      <span class="v3PinIcon" aria-hidden="true">📍</span>
+      <span id="location">Mandalay International Airport</span>
+    </button>
 
-      <div class="glass topCard timeCard">
-        <div class="topLabel">CITY TIME · 24H</div>
-        <div id="gameTime" class="timeValue">07:30</div>
-        <div id="gamePhase" class="timeSub">MORNING</div>
-      </div>
-
-      <div class="glass topCard weatherCard">
-        <div class="topLabel">WEATHER · V TO CHANGE</div>
-        <div id="weatherStatus" class="topValue">SUNNY · AUTO</div>
-      </div>
-
-      <div class="glass topCard walletCard">
-        <div class="topLabel">YOUR WALLET</div>
-        <div class="moneyValue">✦ <span id="coins">1000</span></div>
-      </div>
-
-      <div class="glass topCard jobsCard">
-        <div class="topLabel">COMPLETED JOBS</div>
-        <div class="jobsValue"><span id="jobs">0</span></div>
-      </div>
-
-      <button id="helpButton" class="glass helpFab" aria-label="Open help">
-        ?
+    <!-- Top-Right Unified Translucent Status Pill -->
+    <section class="topCenter v3StatusPill glass" aria-label="Status HUD">
+      <button id="hudWeatherBtn" class="v3WeatherBtn" type="button" title="Change Weather (V)">
+        <span id="weatherIcon" class="v3WeatherGlyph">⛅</span>
+        <span id="weatherTemp" class="v3WeatherTemp">28°C</span>
+        <span id="weatherStatus" class="hidden">SUNNY</span>
       </button>
+
+      <div class="v3Divider"></div>
+
+      <div class="v3ClockBlock">
+        <span id="gameTime" class="v3ClockTime">10:06</span>
+        <span id="gamePhase" class="v3ClockPhase">Daytime</span>
+      </div>
+
+      <div class="v3Divider"></div>
+
+      <div class="v3MoneyStats">
+        <div class="v3MoneyRow">$<span id="coins">00022944</span></div>
+        <div class="v3BarsStack">
+          <div class="v3BarRow">
+            <span class="v3BarGlyph heart" aria-hidden="true">♥</span>
+            <div class="v3StatTrack">
+              <div id="healthBarFill" class="v3StatFill health" style="width: 84%"></div>
+            </div>
+          </div>
+          <div class="v3BarRow">
+            <span class="v3BarGlyph bolt" aria-hidden="true">⚡</span>
+            <div class="v3StatTrack">
+              <div id="energyBarFill" class="v3StatFill energy" style="width: 72%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button id="hudProfileBtn" class="v3ProfileBtn" type="button" title="Change Character Outfit (C)"
+        aria-label="Change character">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+          stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M5 20a7 7 0 0 1 14 0" />
+        </svg>
+      </button>
+      <span id="jobs" class="hidden">0</span>
     </section>
 
-    <!-- Objective -->
-    <section class="objectiveCard glass">
+    <!-- Left Icon-Only Sidebar -->
+    <nav class="v3Sidebar" aria-label="Quick Menu">
+      <button id="sideMenuBtn" class="v3SideCircle glass" type="button" title="Open City Map (M)" aria-label="City Map">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+
+      <div class="v3SideDock glass">
+        <button id="sideBagBtn" class="v3DockBtn" type="button" title="Active Mission & Inventory (F)"
+          aria-label="Mission & Inventory">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
+            stroke-linejoin="round">
+            <path d="M7 9V7a5 5 0 0 1 10 0v2" />
+            <rect x="4" y="9" width="16" height="11" rx="3" />
+            <path d="M9 14h6" />
+          </svg>
+          <span id="missionBadgeDot" class="v3NotifyDot"></span>
+        </button>
+
+        <button id="sidePhoneBtn" class="v3DockBtn" type="button" title="Phone: Quick Travel & 360° Vistas"
+          aria-label="Open Phone Menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
+            stroke-linejoin="round">
+            <rect x="7" y="3" width="10" height="18" rx="2" />
+            <path d="M11 17h2" />
+          </svg>
+        </button>
+
+        <button id="sideAvatarBtn" class="v3DockBtn" type="button" title="Change Character (C)"
+          aria-label="Change Character">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
+            stroke-linejoin="round">
+            <circle cx="9" cy="8" r="3" />
+            <path d="M3.5 19a5.5 5.5 0 0 1 11 0" />
+            <circle cx="17" cy="9" r="2.5" />
+            <path d="M15.5 19a4.5 4.5 0 0 1 5.5-4.3" />
+          </svg>
+        </button>
+
+        <button id="helpButton" class="v3DockBtn" type="button" title="Settings & Controls (?)"
+          aria-label="Open Help and Settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
+            stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3" />
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Collapsible Mission Popover (toggled via Backpack button) -->
+    <section class="objectiveCard v3Popover glass hidden" aria-live="polite">
       <div class="objectiveHeader">
         <span class="objectiveDot"></span>
         <span>ACTIVE OBJECTIVE</span>
       </div>
       <h2 id="objective">Pick up a delivery</h2>
       <p id="objectiveDetail">Delivery Depot · 120m away</p>
-
       <div class="progressWrap">
         <div id="questProgress" class="progressFill" style="width: 30%"></div>
       </div>
-
       <div class="objectiveFooter">
         <span>✦ COMPLETE JOBS TO EARN COINS</span>
         <span id="meters">120m</span>
       </div>
     </section>
 
-    <!-- Minimap -->
-    <aside class="minimapCard glass">
-      <div class="minimapTop">
-        <span>CITY NAVIGATION</span>
-        <span class="liveDot">● LIVE</span>
+    <!-- Collapsible Phone Quick Actions Popover -->
+    <aside id="phonePopover" class="v3Popover glass hidden" aria-label="Phone Quick Actions">
+      <div class="v3PhoneTitle">MANDALAY PHONE</div>
+      <button class="v3PhoneBtn" type="button" data-phone-action="airport">✈ Jump to Airport (J)</button>
+      <button class="v3PhoneBtn" type="button" data-phone-action="map">🗺 Open City Atlas (M)</button>
+      <button class="v3PhoneBtn" type="button" data-phone-action="vista-east">🏯 360° Mandalay Hill &amp; Palace</button>
+      <button class="v3PhoneBtn" type="button" data-phone-action="vista-west">🌉 360° Irrawaddy River Bridge</button>
+      <button class="v3PhoneBtn" type="button" data-phone-action="delivery">📦 Delivery Action (F)</button>
+    </aside>
+
+    <!-- Bottom-Left Circular Minimap + Location Pill -->
+    <aside class="minimapCard v3MinimapWrap">
+      <div class="minimapTop hidden">
+        <span id="radarScale">● 240M</span>
+        <span id="radarDist">0m</span>
       </div>
-      <canvas id="minimap" width="250" height="250"></canvas>
-      <div class="minimapLegend">
-        <span>● YOU</span>
-        <span>● MISSION</span>
+      <div class="v3RadarFrame">
+        <canvas id="minimap" width="360" height="360"></canvas>
+      </div>
+      <div id="minimapPosePill" class="v3MinimapPose glass">
+        <span class="v3PinIcon" aria-hidden="true">📍</span>
+        <span id="minimapDir" class="v3DirTag">N</span>
+        <span id="minimapArea" class="v3AreaTag">Downtown Mandalay</span>
+      </div>
+      <div class="v3FuelPill glass hidden" title="Vehicle Fuel Reserve">
+        <span class="v3FuelIcon" aria-hidden="true">⛽</span>
+        <div class="v3FuelTrack">
+          <div id="fuelBarFill" class="v3FuelFill" style="width: 82%"></div>
+        </div>
       </div>
     </aside>
 
-    <!-- Bottom Left Status -->
-    <section class="statusCard glass">
-      <div class="statusIcon">◎</div>
-      <div class="statusText">
-        <div id="stateLabel" class="statusMain">EXPLORING</div>
-        <div id="stateDetail" class="statusSub">
-          WALK · RUN · JUMP · CLASSIC COLLARED SHIRT
+    <!-- Bottom-Center Vehicle HUD Cluster (Ground Speedometer & Aviation Flight Console) -->
+    <section id="vehicleHud" class="v3VehicleHud hidden" aria-label="Vehicle Controls and Speedometer">
+      <div id="groundHudCluster" class="v3GroundHudCluster">
+        <div id="hudAltitudePill" class="v3AltitudePill glass hidden" aria-live="polite">
+          <span class="v3AltLabel">ALT</span>
+          <span id="hudAltKm" class="v3AltKm">0.00 KM</span>
+          <span id="hudAltMeters" class="v3AltMeters">(0m)</span>
         </div>
+        <button id="hudLightsBtn" class="v3HudBtn glass" type="button" title="Toggle Headlights">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
+            stroke-linejoin="round">
+            <path d="M13 6h-2a6 6 0 0 0 0 12h2V6Z" />
+            <path d="M17 8l4-1M17 12h5M17 16l4 1" />
+          </svg>
+        </button>
+
+        <button id="hudHornBtn" class="v3HudBtn glass" type="button" title="Sound Horn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
+            stroke-linejoin="round">
+            <path d="M4 13a4 4 0 0 1 4-4h3l6-3v12l-6-3H8a4 4 0 0 1-4-4Z" />
+            <path d="M19 9a4 4 0 0 1 0 6" />
+          </svg>
+        </button>
+
+        <div class="v3SpeedDial glass" aria-live="polite">
+          <svg class="v3DialSvg" viewBox="0 0 180 96" aria-hidden="true">
+            <path class="v3DialBgArc" d="M 22 86 A 68 68 0 0 1 158 86" fill="none" stroke="rgba(255,255,255,0.22)"
+              stroke-width="3" stroke-linecap="round" />
+            <path class="v3DialTicks" d="M 22 86 A 68 68 0 0 1 158 86" fill="none" stroke="rgba(255,255,255,0.65)"
+              stroke-width="6" stroke-dasharray="2 11.4" />
+            <path class="v3DialRedArc" d="M 140 42 A 68 68 0 0 1 158 86" fill="none" stroke="rgba(249,115,22,0.85)"
+              stroke-width="4" stroke-linecap="round" />
+            <g id="speedNeedle" transform="rotate(-78 90 86)">
+              <line x1="90" y1="86" x2="90" y2="23" stroke="#f97316" stroke-width="3" stroke-linecap="round" />
+            </g>
+          </svg>
+          <div class="v3SpeedReadout">
+            <span id="hudSpeedValue">0</span>
+            <small id="hudSpeedUnit">km/h</small>
+          </div>
+          <div id="hudGearValue" class="v3GearBadge">N</div>
+          <div class="v3DialAccent"></div>
+        </div>
+
+        <button id="hudVehicleBtn" class="v3HudBtn glass" type="button" title="Enter / Exit Vehicle (E)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
+            stroke-linejoin="round">
+            <path d="M5 13l2-5h10l2 5" />
+            <rect x="4" y="13" width="16" height="5" rx="1.5" />
+            <circle cx="7.5" cy="18" r="1.5" />
+            <circle cx="16.5" cy="18" r="1.5" />
+          </svg>
+        </button>
+
+        <button id="hudCameraBtn" class="v3HudBtn glass" type="button" title="Switch Camera Distance">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
+            stroke-linejoin="round">
+            <path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8Z" />
+            <circle cx="12" cy="12.5" r="3" />
+          </svg>
+        </button>
       </div>
-      <div class="interactionMini" id="interaction">
-        Find a vehicle or a doorway · E to interact
+
+      <!-- Dedicated Aviation Flight Console -->
+      <div id="flightHudCluster" class="v3FlightHudCluster glass hidden" aria-live="polite">
+        <div class="v3FlightMetric spd">
+          <svg class="v3FlightIcon" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+            <path d="M5 19a9 9 0 1 1 18 0" stroke="#fde68a" stroke-width="2.1" stroke-linecap="round" />
+            <path d="M14 15l5-5" stroke="#f59e0b" stroke-width="2.3" stroke-linecap="round" />
+            <circle cx="14" cy="15" r="2.2" fill="#fde68a" />
+          </svg>
+          <div class="v3FlightMetricText">
+            <span class="v3FlightLabel">SPD</span>
+            <div class="v3FlightValRow">
+              <span id="flightSpeedValue">0</span>
+              <small id="flightSpeedUnit">km/h</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="v3FlightSep"></div>
+
+        <div class="v3FlightHorizonWrap" aria-label="Attitude Indicator">
+          <div class="v3FlightHorizonInner">
+            <div id="flightHorizonDisc">
+              <div class="v3HorizonPitchLines"></div>
+            </div>
+            <svg class="v3HorizonReticle" viewBox="0 0 80 80" aria-hidden="true">
+              <path d="M40 5 L43 11 L37 11 Z" fill="#fde68a" />
+              <path d="M24 14 L26 18 M56 14 L54 18 M15 24 L19 27 M65 24 L61 27" stroke="rgba(255,255,255,0.65)" stroke-width="1.4" stroke-linecap="round" />
+              <path d="M18 40 H33 L36 44 M44 44 L47 40 H62" fill="none" stroke="#f5b816" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+              <circle cx="40" cy="40" r="2.3" fill="#ffffff" />
+              <path d="M40 32 L42 38 H49 L43 41 L45 48 L40 44 L35 48 L37 41 L31 38 H38 Z" fill="rgba(255,255,255,0.22)" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="v3FlightSep"></div>
+
+        <div class="v3FlightMetric alt">
+          <div class="v3FlightMetricText">
+            <span class="v3FlightLabel">ALT</span>
+            <div class="v3FlightValRow">
+              <span id="flightAltValue">0</span>
+              <small>m</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="v3FlightSep"></div>
+
+        <div class="v3FlightMetric fuel">
+          <div class="v3FlightMetricText">
+            <div class="v3FlightFuelHeader">
+              <span class="v3FlightLabel">FUEL</span>
+              <span id="flightFuelPct">87%</span>
+            </div>
+            <div class="v3FlightFuelRow">
+              <span class="v3FlightFuelGlyph" aria-hidden="true">⛽</span>
+              <div class="v3FlightFuelTrack">
+                <div id="flightFuelFill" class="v3FlightFuelFill" style="width: 87%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
-    <!-- Keyboard Shortcut Bar -->
-    <div class="shortcutBar glass">
-      <span class="keyTip"><b>W A S D</b> MOVE</span>
-      <span class="keyTip"><b>SHIFT</b> RUN</span>
-      <span class="keyTip"><b>SPACE</b> JUMP / FLY</span>
-      <span class="keyTip"><b>E</b> INTERACT</span>
-      <span class="keyTip"><b>F</b> DELIVERY</span>
-      <span class="keyTip"><b>B</b> BUY LAND</span>
-      <span class="keyTip"><b>H</b> HOUSE</span>
-      <span class="keyTip"><b>T</b> TREE</span>
-      <span class="keyTip"><b>C</b> AVATAR</span>
-      <span class="keyTip"><b>V</b> WEATHER</span>
-      <span class="keyTip"><b>Q</b> STAIRS DOWN</span>
-      <span class="keyTip"><b>R</b> ROOFTOP EXIT</span>
-    </div>
+    <!-- Bottom-Right Destination Quick Jump Pill -->
+    <button id="bottomDestPill" class="v3BottomLocPill glass" type="button" title="Cycle Quick Jump Landmark">
+      <span id="bottomDestIcon" class="v3PinIcon" aria-hidden="true">✈</span>
+      <span id="locationWatermark">Downtown Mandalay</span>
+      <span class="v3Chevron" aria-hidden="true">›</span>
+    </button>
+
+    <!-- Legacy hidden state nodes preserved for runtime/test compatibility -->
+    <section class="statusCard hidden" aria-hidden="true">
+      <div id="stateLabel">EXPLORING</div>
+      <div id="stateDetail">WALK</div>
+      <div id="interaction"></div>
+    </section>
 
     <!-- Toast -->
     <div id="toast" class="toast"></div>
@@ -124,22 +338,20 @@
     <!-- Start Overlay -->
     <div id="startOverlay" class="overlay">
       <div class="overlayCard glass">
-        <h2>Mandalay Life V7.0</h2>
+        <h2>Mandalay Life Game v3.0</h2>
         <p>
-          Upgraded 3D open world with better visuals, improved character
-          riding pose, upgraded wildlife, vehicles, day/night, weather and
-          mobile-friendly control support.
+          Explore 3D Mandalay with a clean modern HUD: drive all 10 custom city vehicles across
+          Downtown Mandalay, visit the Royal Palace &amp; Yadanabon Bridge, or take off from the
+          Mandalay International Airport.
         </p>
 
         <div class="overlayActions">
           <button id="startButton" class="primaryBtn">START GAME</button>
-          <button id="weatherToggle" class="secondaryBtn">
-            WEATHER MODE
-          </button>
+          <button id="weatherToggle" class="secondaryBtn">WEATHER MODE</button>
         </div>
 
         <div class="overlayHints">
-          <p>Desktop: WASD · Shift · Space · E · F</p>
+          <p>Desktop: WASD · Shift · Space · E · F · M (Map) · J (Airport) · O (Overlook)</p>
           <p>Mobile: Use the joystick and touch buttons</p>
         </div>
       </div>
@@ -148,7 +360,7 @@
     <!-- Help Overlay -->
     <div id="helpOverlay" class="overlay hidden">
       <div class="overlayCard glass helpCard">
-        <h2>Controls & Help</h2>
+        <h2>Controls &amp; Settings</h2>
 
         <div class="helpGrid">
           <div>
@@ -167,11 +379,11 @@
             <ul>
               <li>E — Enter / exit / interact</li>
               <li>F — Pick up / complete delivery</li>
-              <li>C — Change avatar outfit</li>
-              <li>V — Change weather</li>
-              <li>B — Buy land</li>
-              <li>H — Build house</li>
-              <li>T — Plant tree</li>
+              <li>O — Jump to 360° Mandalay Hill View</li>
+              <li>M — Open Mandalay City Map</li>
+              <li>J — Jump to International Airport</li>
+              <li>C / V — Change avatar / weather</li>
+              <li>B / H / T — Buy land / house / tree</li>
             </ul>
           </div>
 

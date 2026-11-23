@@ -226,7 +226,10 @@ export class CityLife {
   makePedestrians () {
     const tops = [-150, -84, -18, 48, 114, 180, 246, 312],
       zRoad = [-174, -108, -42, 24, 90, 156, 222, 288]
-    const colors = [0x637ea1, 0x9e6e86, 0x3c9f85, 0xd1a45f, 0x829d63, 0xd17e66]
+    const colors = [0x3b6998, 0x9e536e, 0x2d8a75, 0xd4954b, 0x5c7f4d, 0xc95d4b, 0x475569, 0x7c5ca6]
+    const pants = [0x283340, 0x3b424c, 0x52463a, 0x1e293b]
+    const skins = [0xd4a17e, 0xc48b66, 0xdfaf8e, 0xb97f59]
+    const hairs = [0x1b1d24, 0x2d221c, 0x4a3525, 0x16181e]
     for (let i = 0; i < 32; i++) {
       const axis = i % 2 ? 'x' : 'z'
       const road = (axis === 'z' ? tops : zRoad)[i % 8],
@@ -242,20 +245,43 @@ export class CityLife {
       if (p.x > 270 && p.x < 615 && p.z < 235 && p.z > -635) p.z = 260
       const root = group(this.root, p.x, 0, p.z)
       const clothes = colors[i % colors.length]
-      piece(root, 'sphere', 0xc69775, [0, 2.08, 0], [0.44, 0.51, 0.43], {
-        cast: true
-      })
-      piece(root, 'sphere', clothes, [0, 1.38, 0], [0.58, 0.94, 0.44], {
-        cast: true
-      })
-      const leftLeg = group(root, -0.17, 0.98, 0),
-        rightLeg = group(root, 0.17, 0.98, 0)
-      piece(leftLeg, 'box', 0x3c4a54, [0, -0.47, 0], [0.21, 0.87, 0.27])
-      piece(rightLeg, 'box', 0x3c4a54, [0, -0.47, 0], [0.21, 0.87, 0.27])
-      const leftArm = group(root, -0.43, 1.72, 0),
-        rightArm = group(root, 0.43, 1.72, 0)
-      piece(leftArm, 'box', clothes, [0, -0.32, 0], [0.2, 0.72, 0.26])
-      piece(rightArm, 'box', clothes, [0, -0.32, 0], [0.2, 0.72, 0.26])
+      const pant = pants[i % pants.length]
+      const skin = skins[i % skins.length]
+      const hair = hairs[i % hairs.length]
+
+      // Sculpted human head, hair/cap and neck
+      piece(root, 'cylinder', skin, [0, 1.88, 0], [0.16, 0.18, 0.16])
+      piece(root, 'sphere', skin, [0, 2.1, 0], [0.41, 0.48, 0.4], { cast: true })
+      piece(root, 'sphere', hair, [0, 2.21, 0.03], [0.43, 0.25, 0.42])
+      if (i % 3 === 1) {
+        piece(root, 'sphere', hair, [0, 2.18, 0.23], [0.18, 0.18, 0.18])
+      } else if (i % 4 === 0) {
+        piece(root, 'box', clothes, [0, 2.27, -0.12], [0.36, 0.07, 0.28])
+      }
+
+      // Structured jacket/shirt torso & pelvis
+      piece(root, 'box', clothes, [0, 1.44, 0], [0.56, 0.72, 0.33], { cast: true })
+      piece(root, 'sphere', clothes, [0, 1.72, 0], [0.62, 0.24, 0.34])
+      piece(root, 'box', pant, [0, 1.03, 0], [0.5, 0.2, 0.3])
+      if (i % 3 === 0) {
+        piece(root, 'box', 0x262930, [0, 1.44, 0.21], [0.4, 0.52, 0.16], { cast: true })
+      }
+
+      // Articulated legs with sneakers
+      const leftLeg = group(root, -0.15, 0.96, 0),
+        rightLeg = group(root, 0.15, 0.96, 0)
+      for (const leg of [leftLeg, rightLeg]) {
+        piece(leg, 'cylinder', pant, [0, -0.42, 0], [0.22, 0.84, 0.24], { cast: true })
+        piece(leg, 'box', 0xe2e8f0, [0, -0.88, -0.05], [0.19, 0.11, 0.31])
+      }
+
+      // Articulated arms with sleeves & hands
+      const leftArm = group(root, -0.37, 1.7, 0),
+        rightArm = group(root, 0.37, 1.7, 0)
+      for (const arm of [leftArm, rightArm]) {
+        piece(arm, 'cylinder', clothes, [0, -0.28, 0], [0.17, 0.58, 0.18], { cast: true })
+        piece(arm, 'sphere', skin, [0, -0.62, 0], [0.15, 0.16, 0.15])
+      }
       p.root = root
       p.legs = [leftLeg, rightLeg]
       p.arms = [leftArm, rightArm]

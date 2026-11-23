@@ -528,9 +528,9 @@ export class World {
   }
 
   makeTree (x, z, s = 1, fruit = false) {
-    if (ROADS_X.some(v => Math.abs(x - v) < 7.8) && !inPalaceSquare(x, z))
+    if (ROADS_X.some(v => Math.abs(x - v) < 10.8) && !inPalaceSquare(x, z))
       return
-    if (ROADS_Z.some(v => Math.abs(z - v) < 7.8) && !inPalaceSquare(x, z))
+    if (ROADS_Z.some(v => Math.abs(z - v) < 10.8) && !inPalaceSquare(x, z))
       return
     const g = group(this.city, x, 0, z)
     piece(
@@ -1469,23 +1469,24 @@ export class World {
     }
     this.makeHelipad(x + 98, z + 99, 0.36, 9.5)
 
-    const hill = group(r, x + 285, 0, z - 255)
-    piece(hill, 'cone', 0x6f964e, [0, 26, 0], [145, 52, 135], { receive: true })
-    piece(hill, 'cone', 0x7da359, [-36, 18, 22], [95, 36, 90], {
+    const hill = group(r, x + 312, 0, z - 298)
+    piece(hill, 'cone', 0x6f964e, [0, 26, 0], [136, 52, 128], { receive: true })
+    piece(hill, 'cone', 0x7da359, [-34, 17, 20], [88, 34, 84], {
       receive: true
     })
     for (const [px, py, pz, s] of [
-      [0, 52, 0, 1.3],
-      [-24, 38, 16, 0.9],
-      [28, 34, -12, 0.85]
+      [0, 44, 0, 1.15],
+      [-34, 29, 20, 0.85],
+      [22, 28, -10, 0.8]
     ]) {
-      piece(hill, 'box', 0xf8fafc, [px, py, pz], [12 * s, 4 * s, 12 * s])
+      piece(hill, 'cylinder', 0xd6cab4, [px, py - 2.5 * s, pz], [9 * s, 5 * s, 9 * s])
+      piece(hill, 'box', 0xf8fafc, [px, py, pz], [10 * s, 3.2 * s, 10 * s])
       piece(
         hill,
         'cone',
         0xf6c954,
-        [px, py + 6.5 * s, pz],
-        [7 * s, 11 * s, 7 * s]
+        [px, py + 5.8 * s, pz],
+        [6.5 * s, 10.5 * s, 6.5 * s]
       )
     }
   }

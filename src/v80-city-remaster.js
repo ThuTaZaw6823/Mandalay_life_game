@@ -12,8 +12,8 @@ import { PALACE, ROOFTOPS, inPalaceSquare } from './v5layout.js'
 import { sign } from './visual.js'
 
 const BUILDING_PALETTE = [
-  0x94bfce, 0xf1b39a, 0xe5c58a, 0xc6b6dc, 0xa5cbb5,
-  0xe3abac, 0xc5c7b8, 0xa9b9d5, 0xd5b8a1, 0xf3d4a4
+  0xd8cfc2, 0x6e8494, 0xb8735c, 0xb9bec2, 0xd6c3a5,
+  0x4d5b66, 0x829b91, 0xe4dccb, 0x8c7365, 0x5d7a8c
 ]
 const BOX = new THREE.BoxGeometry(1, 1, 1)
 const CROWN = new THREE.IcosahedronGeometry(1, 1)
@@ -36,6 +36,7 @@ function airport (x, z, margin = 0) {
 }
 function noBuild (world, x, z, pad = 0) {
   if (airport(x, z, pad) || inPalaceSquare(x, z, pad + 15)) return true
+  if (x >= 10 - pad && x <= 445 + pad && z <= -956 + pad) return true
   if (Math.hypot(x - world.plot.x, z - world.plot.z) < 31 + pad) return true
   if (Math.hypot(x - world.depot.x, z - world.depot.z) < 23 + pad) return true
   if (Math.hypot(x - world.plaza.x, z - world.plaza.z) < 25 + pad) return true
@@ -68,12 +69,27 @@ class CityBatch {
   box (hex, x, y, z, w, h, d) { this.shape('box', hex, x, y, z, w, h, d) }
   shrub (x, y, z, s, col = 0x78ad75) { this.shape('crown', col, x, y, z, s, s, s) }
   tree (x, z, s = 1, shade = 0) {
-    // Leaf shape is an actual faceted polyhedron rather than a flat 2D sprite.
-    this.shape('trunk', 0x8a6248, x, 1.45 * s, z, .6*s, 2.9*s, .6*s)
+    // Leaf shape is an actual faceted polyhedron (radius 1.0) rather than a flat 2D sprite.
+    this.shape('trunk', 0x8a6248, x, 1.55 * s, z, .42 * s, 3.1 * s, .42 * s)
+    if (shade === 4) {
+      this.shrub(x, 3.85 * s, z, 1.65 * s, 0xe87996)
+      this.shrub(x - .85 * s, 3.45 * s, z + .45 * s, 1.15 * s, 0xf29bb2)
+      this.shrub(x + .85 * s, 3.50 * s, z - .40 * s, 1.12 * s, 0xd9607f)
+      this.shrub(x + .10 * s, 4.75 * s, z + .10 * s, 1.05 * s, 0xf29bb2)
+      return
+    }
+    if (shade === 5) {
+      this.shrub(x, 3.85 * s, z, 1.65 * s, 0xeb6e44)
+      this.shrub(x - .85 * s, 3.45 * s, z + .45 * s, 1.15 * s, 0xf5925b)
+      this.shrub(x + .85 * s, 3.50 * s, z - .40 * s, 1.12 * s, 0xd9481e)
+      this.shrub(x + .10 * s, 4.75 * s, z + .10 * s, 1.05 * s, 0xf5925b)
+      return
+    }
     const colors = [0x75b77b, 0x91c88a, 0x64a976, 0xa1ca91]
-    this.shrub(x, 4.15*s, z, 4.55*s, colors[shade % colors.length])
-    this.shrub(x - 1.15*s, 3.75*s, z + .6*s, 3.2*s, colors[(shade + 1) % colors.length])
-    this.shrub(x + 1.15*s, 3.8*s, z - .5*s, 3.15*s, colors[(shade + 2) % colors.length])
+    this.shrub(x, 3.85 * s, z, 1.65 * s, colors[shade % colors.length])
+    this.shrub(x - .85 * s, 3.45 * s, z + .45 * s, 1.15 * s, colors[(shade + 1) % colors.length])
+    this.shrub(x + .85 * s, 3.50 * s, z - .40 * s, 1.12 * s, colors[(shade + 2) % colors.length])
+    this.shrub(x + .10 * s, 4.75 * s, z + .10 * s, 1.05 * s, colors[(shade + 3) % colors.length])
   }
   flush () {
     if (this.finished) return
@@ -148,6 +164,7 @@ function makeRoadGrid (world, b) {
     let segs = [[north,south]]
     if (Math.abs(x - PALACE.x) < PALACE.outerHalf + 7)
       segs = subtract(segs, palaceN, palaceS)
+    if (x >= 30 && x <= 255) segs = subtract(segs, north - 5, x === 180 ? -990 : -966)
     if (x > 255 && x < 632) segs = subtract(segs,-655,255)
     ns.set(x,segs)
   }
@@ -236,7 +253,8 @@ function decorateBuilding (world, args, root, batch, noFence) {
     if (originalWall) {
       originalWall.material = originalWall.material.clone()
       originalWall.material.color.setHex(wall)
-      originalWall.material.roughness = 0.88
+      originalWall.material.roughness = 0.72
+      originalWall.material.metalness = 0.08
     }
     const roof = root.children.find(c => c.isMesh && c !== originalWall && c.position.y > h - .5)
     if (roof?.material?.isMeshStandardMaterial) {
@@ -262,8 +280,8 @@ function decorateBuilding (world, args, root, batch, noFence) {
       }
     }
     batch.box(0xf0d3bd,x,.12,front + 2.2,4.0,.14,2.4)
-    batch.shrub(x-halfW+.55,.82,z-d*.24,1.45,0x79af70)
-    batch.shrub(x+halfW-.55,.82,z-d*.22,1.35,0x93c58b)
+    batch.shrub(x-halfW+.55,.82,z-d*.24,0.78,0x79af70)
+    batch.shrub(x+halfW-.55,.82,z-d*.22,0.72,0x93c58b)
     return
   }
   // Flat-roof midrise, three-dimensional window frames on the two street facades.
@@ -328,7 +346,7 @@ function decorateBuilding (world, args, root, batch, noFence) {
     }
     if ((id+Math.floor(x))%3===0) for(const dx of [-w*.38,w*.38]) {
       batch.box(0xb9957e,x+dx,.43,front+1.05,.9,.85,.8)
-      batch.shrub(x+dx,.97,front+1.05,1.12,0x8abf85)
+      batch.shrub(x+dx,.97,front+1.05,0.58,0x8abf85)
     }
   } else {
     batch.box(edge,x,.26,front+.2,w+.14,.45,.3)
@@ -381,13 +399,13 @@ function infillCity (world, mobile = false) {
   // dropping one isolated building in the middle of a giant empty green plot.
   const rand=rng(81026)
   let total=0
-  const cap=mobile?200:500
+  const cap=mobile?320:820
   const xx=ROADS_X.slice(0,-1).map(x=>x+33)
   const zz=ROADS_Z.slice(0,-1).map(z=>z+33)
   const lots=[[0,0],[-14,-14],[14,14],[-14,14],[14,-14],[0,15],[0,-15]]
   for(const x of xx) for(const z of zz) {
-    if (x < -820 || x > 875 || z < -540 || z > 835)continue
-    const dense = Math.abs(x)<540 && z > -325 && z < 630
+    if (x < -820 || x > 875 || z < -945 || z > 835)continue
+    const dense = Math.abs(x)<540 && z > -945 && z < 630
     if (noBuild(world,x,z,4))continue
     const planned=dense ? 3:2
     let used=0
@@ -408,17 +426,41 @@ function infillCity (world, mobile = false) {
   return total
 }
 
+function treeClearOfRoads (x, z, margin = 13.0) {
+  return (
+    !ROADS_X.some(rx => Math.abs(x - rx) < margin) &&
+    !ROADS_Z.some(rz => Math.abs(z - rz) < margin)
+  )
+}
+
 function naturalStreets (world) {
-  const b=world.__v80.batch,random=rng(98774)
-  let added=0
-  for (let x=-780;x<890;x+=66) for(let z=-900;z<880;z+=66) {
-    if(airport(x,z,24)||inPalaceSquare(x,z,25)||random()<.24)continue
-    // Edge of each block, at least 11m from road center, never on an intersection.
-    const positions=[[x+17,z+17],[x+47,z+47],[x+18,z+47],[x+47,z+18]]
-    for(const [tx,tz] of positions) {
-      if(random()<.56 || noBuild(world,tx,tz,2) || !boxesClear(world,tx,tz,4,4,1.7))continue
-      b.tree(tx,tz,.68+random()*.54,Math.floor(random()*4))
-      added++
+  const b = world.__v80.batch
+  const random = rng(98774)
+  let added = 0
+  for (let xi = 0; xi < ROADS_X.length - 1; xi++) {
+    const rx0 = ROADS_X[xi]
+    if (rx0 < -810 || rx0 > 840) continue
+    for (let zi = 0; zi < ROADS_Z.length - 1; zi++) {
+      const rz0 = ROADS_Z[zi]
+      if (rz0 < -966 || rz0 > 882) continue
+      const bx = rx0 + 33
+      const bz = rz0 + 33
+      if (airport(bx, bz, 24) || inPalaceSquare(bx, bz, 25) || random() < 0.24) continue
+      if (bx >= 45 && bx <= 445 && bz <= -956) continue
+      // Interior corners of each 66m road block (15m clear of all road centerlines)
+      const positions = [
+        [rx0 + 15, rz0 + 15],
+        [rx0 + 51, rz0 + 51],
+        [rx0 + 15, rz0 + 51],
+        [rx0 + 51, rz0 + 15]
+      ]
+      for (const [tx, tz] of positions) {
+        if (random() < 0.52) continue
+        if (!treeClearOfRoads(tx, tz, 13.0) || noBuild(world, tx, tz, 3) || !boxesClear(world, tx, tz, 4.5, 4.5, 2.0)) continue
+        const shade = random() < 0.14 ? 4 : random() < 0.24 ? 5 : Math.floor(random() * 4)
+        b.tree(tx, tz, 0.72 + random() * 0.42, shade)
+        added++
+      }
     }
   }
   return added

@@ -135,6 +135,71 @@ function sneaker(foot, female) {
   block(foot, female ? 0xc4b8ca : 0xd6bc7d, [0.075, 0.018, 0.088], [0.022, 0.049, 0.077])
 }
 
+function createJacketBackPatchTexture () {
+  if (typeof document === 'undefined') return null
+  const c = document.createElement('canvas')
+  c.width = 256
+  c.height = 256
+  const ctx = c.getContext('2d')
+  ctx.clearRect(0, 0, 256, 256)
+
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.lineJoin = 'round'
+
+  ctx.font = '900 32px system-ui, Arial, sans-serif'
+  ctx.lineWidth = 6
+  ctx.strokeStyle = 'rgba(12, 15, 22, 0.88)'
+  ctx.strokeText('MANDALAY', 128, 72)
+  ctx.fillStyle = '#f8f3e6'
+  ctx.fillText('MANDALAY', 128, 72)
+
+  ctx.font = '800 22px system-ui, Arial, sans-serif'
+  ctx.lineWidth = 5
+  ctx.strokeStyle = 'rgba(12, 15, 22, 0.88)'
+  ctx.strokeText('LIFE GAME', 128, 108)
+  ctx.fillStyle = '#ffd166'
+  ctx.fillText('LIFE GAME', 128, 108)
+
+  // Stylized golden pagoda silhouette with dark crisp outline
+  ctx.beginPath()
+  ctx.moveTo(128, 126)
+  ctx.lineTo(146, 168)
+  ctx.lineTo(176, 178)
+  ctx.lineTo(192, 206)
+  ctx.lineTo(64, 206)
+  ctx.lineTo(80, 178)
+  ctx.lineTo(110, 168)
+  ctx.closePath()
+  ctx.lineWidth = 6
+  ctx.strokeStyle = 'rgba(12, 15, 22, 0.88)'
+  ctx.stroke()
+  ctx.fillStyle = '#ffd166'
+  ctx.fill()
+
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return tex
+}
+
+let cachedBackPatchMat = null
+function getBackPatchMaterial () {
+  if (!cachedBackPatchMat) {
+    const tex = createJacketBackPatchTexture()
+    cachedBackPatchMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: tex,
+      transparent: true,
+      alphaTest: 0.08,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      roughness: 0.78,
+      metalness: 0.05
+    })
+  }
+  return cachedBackPatchMat
+}
+
 function stylizedStreetwear(rig, female, colors) {
   const torso = rig.torso
   const head = rig.head
@@ -156,6 +221,13 @@ function stylizedStreetwear(rig, female, colors) {
   // Volumetric layered jacket over shirt, with zip and separated front lapels.
   add(torso, new THREE.CylinderGeometry(0.345, 0.255, 0.73, 20), jacket,
     [0, 0.375, 0], [1.05, 1, 0.95])
+  const backPatch = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.322, 0.282, 0.38, 12, 1, true, -0.56, 1.12),
+    getBackPatchMaterial()
+  )
+  backPatch.position.set(0, 0.43, 0.015)
+  backPatch.scale.set(1.05, 1, 0.96)
+  torso.add(backPatch)
   ell(torso, jacket, [0, 0.660, 0.018], [0.347, 0.175, 0.238], 20)
   block(torso, shirt, [0, 0.359, -0.266], [0.265, 0.573, 0.045])
   for (const side of [-1, 1]) {
